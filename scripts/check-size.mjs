@@ -34,8 +34,8 @@ const BUDGETS = {
   // Mirabox 293 gen 1 model (2026-11-23): measured 12,609 + 1%.
   'hid-scan-worker': 12_735,
   'plugin-worker': 2_733,
-  // Extension worker: worker-side reply cap (2026-10-11); measured size + 1% headroom.
-  'extension-worker': 1_206,
+  // AKP05E key-background frame requests: measured 1,424 bytes + 1% headroom.
+  'extension-worker': 1_439,
 };
 
 const m = await measure();
