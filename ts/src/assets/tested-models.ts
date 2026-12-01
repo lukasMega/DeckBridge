@@ -8,6 +8,7 @@ export const TESTED_MODEL_IDS: readonly string[] = [
   'mirabox-k1pro',
   'ajazz-akp05e',
   'ajazz-akp153e-rev2',
+  'mars-msd-one-rev2',
   'fifine-d6-rev2',
   'ulanzi-d200',
   'mirabox-293-gen1',

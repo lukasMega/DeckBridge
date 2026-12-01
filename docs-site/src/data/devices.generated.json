@@ -805,6 +805,63 @@
       }
     },
     {
+      "id": "mars-msd-one-rev2",
+      "name": "Mars Gaming MSD-ONE (Rev 2)",
+      "family": "mirabox-v3",
+      "tested": true,
+      "testedLabel": "✓ tested (Windows, 2026-12-01)",
+      "cells": {
+        "identity": {
+          "name": "Mars Gaming MSD-ONE (Rev 2)",
+          "id": "mars-msd-one-rev2",
+          "vendor": "mars-gaming",
+          "protocol": "mirabox-cora",
+          "vid": "0x0b00",
+          "pids": "0x1005",
+          "usagePage": "0xffa0",
+          "usage": "1",
+          "keyCount": "15",
+          "columns": "5",
+          "rows": "3",
+          "keyWidth": "95",
+          "keyHeight": "95"
+        },
+        "image": {
+          "name": "Mars Gaming MSD-ONE (Rev 2)",
+          "format": "jpeg",
+          "width": "95",
+          "height": "95",
+          "rotate": "90°",
+          "flipH": "no",
+          "flipV": "no",
+          "colorMode": "rgb",
+          "crop": "—",
+          "resizeMode": "—",
+          "padFill": "—",
+          "resizeFilter": "lanczos3",
+          "sharpen": "0.6",
+          "blur": "—",
+          "maxBytes": "10240",
+          "quality": "0.9",
+          "bmpPpm": "—",
+          "transform": "sidecar"
+        },
+        "wire": {
+          "name": "Mars Gaming MSD-ONE (Rev 2)",
+          "packetSize": "1024",
+          "inSize": "512",
+          "heartbeatMs": "8000",
+          "synthesizeKeyUp": "no",
+          "sendStpAfterImage": "yes",
+          "reportId": "—",
+          "chunkPadByte": "—",
+          "chunkDelayMs": "—",
+          "sharedSerial": "—",
+          "packetSizeCandidates": "—"
+        }
+      }
+    },
+    {
       "id": "fifine-d6",
       "name": "Fifine AmpliGame D6",
       "family": "mirabox-v3",
@@ -2264,6 +2321,11 @@
     {
       "id": "ajazz-akp153e-rev2",
       "name": "Ajazz AKP153E (rev. 2)",
+      "tested": true
+    },
+    {
+      "id": "mars-msd-one-rev2",
+      "name": "Mars Gaming MSD-ONE (Rev 2)",
       "tested": true
     },
     {

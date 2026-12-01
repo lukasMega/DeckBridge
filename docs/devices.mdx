@@ -43,6 +43,7 @@ The 293V3 board and its rebadges: 1024-byte CRT packets (512 on the D6 rev. 1 an
 | [Mirabox K1 Pro](#mirabox-k1pro) | mirabox | `0x6603:0x1015`<br />`0x6603:0x1019` | 6 (3×2) | 64×64 | JPEG | — | ✓ tested (macOS) |
 | [Ajazz AKP153E (rev. 2)](#ajazz-akp153e-rev2) | ajazz | `0x0300:0x3010` | 15 (5×3) | 95×95 | JPEG | — | ✓ tested (Windows, 2026-09-15) |
 | [Ajazz AKP153R (rev. 2)](#ajazz-akp153r-rev2) | ajazz | `0x0300:0x3011` | 15 (5×3) | 112×112 | JPEG | — | — untested |
+| [Mars Gaming MSD-ONE (Rev 2)](#mars-msd-one-rev2) | mars-gaming | `0x0b00:0x1005` | 15 (5×3) | 95×95 | JPEG | 3 | ✓ tested (Windows, 2026-12-01) |
 | [Fifine AmpliGame D6](#fifine-d6) | fifine | `0x3142:0x0007` | 15 (5×3) | 112×112 | JPEG | — | — untested |
 | [Fifine AmpliGame D6 (rev. 2)](#fifine-d6-rev2) | fifine | `0x3142:0x0060` | 15 (5×3) | 112×112 | JPEG | — | ✓ tested (macOS, 2026-09-11) |
 | [Mirabox K1 Pro (0x5548)](#mirabox-k1pro-5548) | mirabox | `0x5548:0x1025` | 6 (3×2) | 64×64 | JPEG | — | — untested |
@@ -297,6 +298,24 @@ Untested Mirabox 293V3-derived configuration. AKP153R retains inherited 112×112
 - Rev. 1 of the same name (PID 0x1020) is a v1 board and is a separate model in this table.
 
 [Full spec →](./device-specs.mdx#ajazz-akp153r-rev2)
+
+### Mars Gaming MSD-ONE (Rev 2) \{#mars-msd-one-rev2}
+
+Rev. 2 of the Mars Gaming MSD-ONE (0x0b00:0x1005), using the Mirabox 293V3 protocol with 95×95 key images and three standalone right-column widget displays (wire ids 16–18).
+
+|  |  |
+|---|---|
+| **USB** | `0x0b00`:`0x1005` |
+| **Keys** | 15 (5×3) + 3 extra |
+| **Panel** | 95×95 JPEG |
+| **Protocol** | `mirabox-cora` |
+| **Tested** | ✓ tested (Windows, 2026-12-01) |
+
+- Hardware-tested on Windows: uses the same v3 protocol, 95×95 key geometry, and key mapping as ajazz-akp153e-rev2.
+- The 6th column (wire ids 16, 17, 18) has no physical switches and operates as three standalone widget displays with rotate: 270.
+- Do not confuse rev. 2 (PID 0x1005, v3, 1024-byte packets) with rev. 1 (PID 0x1000, v1, 512-byte packets).
+
+[Full spec →](./device-specs.mdx#mars-msd-one-rev2)
 
 ### Fifine AmpliGame D6 \{#fifine-d6}
 

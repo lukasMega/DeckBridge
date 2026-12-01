@@ -447,6 +447,7 @@ test('DEVICE_MODELS order and CORA_PROFILES ids are unchanged', () => {
       'ajazz-akp05',
       'ajazz-akp153e-rev2',
       'ajazz-akp153r-rev2',
+      'mars-msd-one-rev2',
       'fifine-d6',
       'fifine-d6-rev2',
       'ulanzi-d200',

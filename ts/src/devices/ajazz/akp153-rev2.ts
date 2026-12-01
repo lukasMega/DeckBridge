@@ -1,4 +1,4 @@
-import type { DeviceModel } from '../driver.js';
+import type { DeviceImageSpec, DeviceModel } from '../driver.js';
 import { MIRABOX_293_MODEL } from '../mirabox/mirabox-293.js';
 
 /** Ajazz AKP153E / AKP153R **rev. 2** — the Mirabox 293V3 protocol behind a different
@@ -31,7 +31,6 @@ export const AJAZZ_AKP153E_REV2_MODEL: DeviceModel = {
   },
 };
 
-
 export const AJAZZ_AKP153R_REV2_MODEL: DeviceModel = {
   ...AKP153_REV2_BASE,
   id: 'ajazz-akp153r-rev2',
@@ -39,7 +38,7 @@ export const AJAZZ_AKP153R_REV2_MODEL: DeviceModel = {
   usbProductIds: [0x3011],
 };
 
-const SIDE_KEY_IMAGE = {
+const SIDE_KEY_IMAGE: DeviceImageSpec = {
   ...AJAZZ_AKP153E_REV2_MODEL.image,
   rotate: 270,
 };
