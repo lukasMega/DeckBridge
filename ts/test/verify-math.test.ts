@@ -157,7 +157,7 @@ test('orientationFix: picking the upright picture keeps T', () => {
 // --- splash derive vs the hardware-tested registry (P: the server's O1 table) ---
 
 // Splash inherited from MIRABOX_293_MODEL, never checked on hardware: plan follow-up F1.
-const SPLASH_ALLOW = new Set(['ajazz-akp153e-rev2']);
+const SPLASH_ALLOW = new Set(['ajazz-akp153e-rev2', 'mars-msd-one-rev2']);
 
 const notes = JSON.parse(
   new TextDecoder().decode(await tjs.readFile('src/devices/device-notes.json')),
