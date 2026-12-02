@@ -255,7 +255,7 @@ EOF
 sudo udevadm control --reload-rules && sudo udevadm trigger
 ```
 
-Vendor IDs: `0fd9` Elgato MK.2 / Mini; `6603` Mirabox 293V3 / HSV293SV3 / K1 Pro / N4E; `6602` Mirabox N4; `5548` Mirabox 293S / N4 Pro family / Ajazz AKP153; `0300` Ajazz AKP153E/R (rev. 1 and 2) and the AKP05 family; `0200` Redragon SS552; `1500` Soomfon CN003 / Streonor S10 Pro; `0b00` Mars Gaming MSD-ONE / MSD-PRO; `0c00` Mad Dog GK150K; `0a00` Risemode Vision 01; `0500` TMICE Stream Controller; `3142` Fifine AmpliGame D6 (rev. 1 and 2); `2207` Ulanzi Stream Controller D200.
+Vendor IDs: `0fd9` Elgato MK.2 / Mini; `6603` Mirabox 293V3 / HSV293SV3 / K1 Pro / N4E; `6602` Mirabox N4; `5548` Mirabox 293S / N4 Pro family / Ajazz AKP153; `0300` Ajazz AKP153E/R (rev. 1 and 2) and the AKP05 family; `0200` Redragon SS552; `1500` Soomfon CN003 / Streonor S10 Pro; `0b00` Mars Gaming MSD-ONE (rev. 1 and 2) / MSD-PRO; `0c00` Mad Dog GK150K; `0a00` Risemode Vision 01; `0500` TMICE Stream Controller; `3142` Fifine AmpliGame D6 (rev. 1 and 2); `2207` Ulanzi Stream Controller D200.
 
 If a Ulanzi D200 does not enumerate when plugged in directly (`can't read configurations, error -22` in `dmesg`), use a USB 2.0 hub. This is a known kernel/device issue, not a DeckBridge bug.
 

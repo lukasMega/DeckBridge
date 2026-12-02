@@ -62,6 +62,7 @@ See **[Supported devices](https://lukasmega.github.io/DeckBridge/devices)**. Sel
 | Mirabox K1 Pro | 6 buttons (3×2) | 64×64 | mirabox-cora |
 | Fifine AmpliGame D6 (rev. 2) | 15 buttons (5×3) | 112×112 | mirabox-cora |
 | Ajazz AKP153E (rev. 2) | 15 buttons (5×3) | 95×95 | mirabox-cora |
+| Mars Gaming MSD-ONE (Rev 2) | 15 buttons (5×3) | 95×95 | mirabox-cora |
 | Ajazz AKP05E | 10 buttons (5×2) | 112×112 | ajazz-akp05 |
 | Ulanzi Stream Controller D200 | 13 buttons (5×3) | 196×196 | ulanzi-zk |
 
@@ -76,7 +77,7 @@ See **[Supported devices](https://lukasmega.github.io/DeckBridge/devices)**. Sel
 | Ajazz AKP153 | 15 buttons (5×3) | 85×85 | mirabox-cora-v1 |
 | Ajazz AKP153E (rev. 1) | 15 buttons (5×3) | 85×85 | mirabox-cora-v1 |
 | Ajazz AKP153R (rev. 1) | 15 buttons (5×3) | 85×85 | mirabox-cora-v1 |
-| Mars Gaming MSD-ONE | 15 buttons (5×3) | 85×85 | mirabox-cora-v1 |
+| Mars Gaming MSD-ONE (rev. 1) | 15 buttons (5×3) | 85×85 | mirabox-cora-v1 |
 | Mad Dog GK150K | 15 buttons (5×3) | 85×85 | mirabox-cora-v1 |
 | Risemode Vision 01 | 15 buttons (5×3) | 85×85 | mirabox-cora-v1 |
 | TMICE Stream Controller | 15 buttons (5×3) | 85×85 | mirabox-cora-v1 |
