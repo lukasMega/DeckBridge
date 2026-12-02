@@ -2,12 +2,12 @@
 sidebar_label: VirusTotal comparison
 title: VirusTotal PoC comparison
 slug: /virustotal
-description: Isolated scanner results before DeckBridge release 0.26.5.
+description: Isolated scanner results before DeckBridge release 0.26.6.
 ---
 
 # VirusTotal PoC comparison
 
-Release candidate: `deckbridge-v0.26.5`.
+Release candidate: `deckbridge-v0.26.6`.
 These isolated samples were scanned before release.
 They are not DeckBridge release downloads.
 Detection scores can change over time.
@@ -15,29 +15,29 @@ Samples uploaded to VirusTotal are public.
 
 ## Windows x64
 
-Scanned: 2026-11-27T18:39:50.656Z.
+Scanned: 2026-12-02T15:10:01.725Z.
 
 | Sample | SHA-256 | Detections | Vendor labels | VirusTotal |
 | --- | --- | --- | --- | --- |
-| hello-c.exe | `2102afbac6d3173033d3fe15bd84b62546ca27a645a75a3b2fe4f361a6af5fa9` | 1/68 | APEX: Malicious | [report](https://www.virustotal.com/gui/file/2102afbac6d3173033d3fe15bd84b62546ca27a645a75a3b2fe4f361a6af5fa9) |
-| hello-native.dll | `2a19b650b3a7c631cdd805edc706290a88b29578bdbdf546d833541867960303` | 1/68 | Cynet: Malicious (score: 100) | [report](https://www.virustotal.com/gui/file/2a19b650b3a7c631cdd805edc706290a88b29578bdbdf546d833541867960303) |
-| hello-tauri-setup.exe | `806b807916eae98de22f839b4c33a4fd7da621e7f7f6dbaf5537f3af86c70403` | 3/67 | APEX: Malicious; Sophos: Generic ML PUA (PUA); Cylance: Unsafe | [report](https://www.virustotal.com/gui/file/806b807916eae98de22f839b4c33a4fd7da621e7f7f6dbaf5537f3af86c70403) |
-| hello-tauri.exe | `ae4f1b2ad6a041a0429c9a85849538f0984acc9535054ea24fc5f2c4d97c0042` | 0/68 | None | [report](https://www.virustotal.com/gui/file/ae4f1b2ad6a041a0429c9a85849538f0984acc9535054ea24fc5f2c4d97c0042) |
-| hello-tray.exe | `0c831df4b205eb93c6521134d62f643d60d3446b541fa15807a32ce0ebe90eb7` | 3/68 | Symantec: ML.Attribute.HighConfidence; DeepInstinct: MALICIOUS; APEX: Malicious | [report](https://www.virustotal.com/gui/file/0c831df4b205eb93c6521134d62f643d60d3446b541fa15807a32ce0ebe90eb7) |
-| hello-txiki-library.exe | `6c7477f42073f18311fc0d7a6ee1d3e48a045d753ddaf1c377aeaeb210afbf58` | 2/68 | Bkav: W32.Malware.C3ECA9D4; CrowdStrike: win/malicious_confidence_60% (D) | [report](https://www.virustotal.com/gui/file/6c7477f42073f18311fc0d7a6ee1d3e48a045d753ddaf1c377aeaeb210afbf58) |
-| hello-txiki.exe | `41f72b3c894bce7cea0ba572cd27469c8cab2ba40b36ed75ae89d8e1fd44b70b` | 3/68 | Bkav: W32.Malware.17D7AA82; CrowdStrike: win/malicious_confidence_60% (D); McAfeeD: Real Protect-LS!AD1C6C90FD6B | [report](https://www.virustotal.com/gui/file/41f72b3c894bce7cea0ba572cd27469c8cab2ba40b36ed75ae89d8e1fd44b70b) |
-| tjs.exe | `a6d4e25aafcce619b8a48e424c4086cd3f363c8e792a6635691142baa35d2376` | 0/67 | None | [report](https://www.virustotal.com/gui/file/a6d4e25aafcce619b8a48e424c4086cd3f363c8e792a6635691142baa35d2376) |
+| hello-c.exe | `7d80efb015352f47a92e79b62473530f4cf0f4c4c017bdaea3bb5b43e4da0fc2` | 1/69 | APEX: Malicious | [report](https://www.virustotal.com/gui/file/7d80efb015352f47a92e79b62473530f4cf0f4c4c017bdaea3bb5b43e4da0fc2) |
+| hello-native.dll | `8af41a090007a3210e8a4a07e15bd8344290e73db04a76359661e924f12958c7` | 1/69 | Cynet: Malicious (score: 100) | [report](https://www.virustotal.com/gui/file/8af41a090007a3210e8a4a07e15bd8344290e73db04a76359661e924f12958c7) |
+| hello-tauri-setup.exe | `b23a91fcc5936fe000df479b2e7c5e4c6c4daaa398a145807f83c4d325148449` | 2/66 | Cylance: Unsafe; APEX: Malicious | [report](https://www.virustotal.com/gui/file/b23a91fcc5936fe000df479b2e7c5e4c6c4daaa398a145807f83c4d325148449) |
+| hello-tauri.exe | `ec2122733c6706721ffccbf63a60736a2e3f0202c325c5c087dbf3d68ec8a6ac` | 0/68 | None | [report](https://www.virustotal.com/gui/file/ec2122733c6706721ffccbf63a60736a2e3f0202c325c5c087dbf3d68ec8a6ac) |
+| hello-tray.exe | `9e43ac2cd6fbec099da3162e7c39aa976c76b8652e31ee88851d739195fefb8c` | 3/69 | Symantec: ML.Attribute.HighConfidence; DeepInstinct: MALICIOUS; APEX: Malicious | [report](https://www.virustotal.com/gui/file/9e43ac2cd6fbec099da3162e7c39aa976c76b8652e31ee88851d739195fefb8c) |
+| hello-txiki-library.exe | `85ac999918ea3cff42a8de166427734c277fe1f567740e0c3dc075aeba7d45f8` | 3/67 | Bkav: W32.Malware.32E22588; CrowdStrike: win/malicious_confidence_60% (D); McAfeeD: Real Protect-LS!64C1555834AD | [report](https://www.virustotal.com/gui/file/85ac999918ea3cff42a8de166427734c277fe1f567740e0c3dc075aeba7d45f8) |
+| hello-txiki.exe | `41f72b3c894bce7cea0ba572cd27469c8cab2ba40b36ed75ae89d8e1fd44b70b` | 2/68 | CrowdStrike: win/malicious_confidence_60% (D); McAfeeD: Real Protect-LS!AD1C6C90FD6B | [report](https://www.virustotal.com/gui/file/41f72b3c894bce7cea0ba572cd27469c8cab2ba40b36ed75ae89d8e1fd44b70b) |
+| tjs.exe | `a6d4e25aafcce619b8a48e424c4086cd3f363c8e792a6635691142baa35d2376` | 0/69 | None | [report](https://www.virustotal.com/gui/file/a6d4e25aafcce619b8a48e424c4086cd3f363c8e792a6635691142baa35d2376) |
 
 ## macOS arm64
 
-Scanned: 2026-11-27T18:39:50.667Z.
+Scanned: 2026-12-02T15:10:01.730Z.
 
 | Sample | SHA-256 | Detections | Vendor labels | VirusTotal |
 | --- | --- | --- | --- | --- |
-| hello-c | `ef7961cec69676e69cb1337d85e6c7d69430924e9c685d2b7e6b7d132b300120` | 0/62 | None | [report](https://www.virustotal.com/gui/file/ef7961cec69676e69cb1337d85e6c7d69430924e9c685d2b7e6b7d132b300120) |
-| hello-tauri | `22748f8a2d41f77cc85bcefe0903953a3d3e005677a453d9db71da33c1371c27` | 0/62 | None | [report](https://www.virustotal.com/gui/file/22748f8a2d41f77cc85bcefe0903953a3d3e005677a453d9db71da33c1371c27) |
-| hello-tauri.dmg | `65525268c19da85c84a9783717488f7e918d962781f70a966adbb695d134b383` | 0/61 | None | [report](https://www.virustotal.com/gui/file/65525268c19da85c84a9783717488f7e918d962781f70a966adbb695d134b383) |
-| hello-txiki | `c2ea26ff2f556ad0ed2c8434b37f13317be98fe444b82710f72719f4fed1e870` | 0/63 | None | [report](https://www.virustotal.com/gui/file/c2ea26ff2f556ad0ed2c8434b37f13317be98fe444b82710f72719f4fed1e870) |
+| hello-c | `ef7961cec69676e69cb1337d85e6c7d69430924e9c685d2b7e6b7d132b300120` | 0/63 | None | [report](https://www.virustotal.com/gui/file/ef7961cec69676e69cb1337d85e6c7d69430924e9c685d2b7e6b7d132b300120) |
+| hello-tauri | `7de0fb43fd5597d183863615350581806e96cdb3800d4dc34ab84738d7ff5cf4` | 1/63 | Microsoft: Trojan:Script/Wacatac.C!ml | [report](https://www.virustotal.com/gui/file/7de0fb43fd5597d183863615350581806e96cdb3800d4dc34ab84738d7ff5cf4) |
+| hello-tauri.dmg | `31c84f4b3fd43fe96e9a46c0609f6d47fa3c38aa259deee5bad4edd2be2910ef` | 0/61 | None | [report](https://www.virustotal.com/gui/file/31c84f4b3fd43fe96e9a46c0609f6d47fa3c38aa259deee5bad4edd2be2910ef) |
+| hello-txiki | `c2ea26ff2f556ad0ed2c8434b37f13317be98fe444b82710f72719f4fed1e870` | 0/62 | None | [report](https://www.virustotal.com/gui/file/c2ea26ff2f556ad0ed2c8434b37f13317be98fe444b82710f72719f4fed1e870) |
 | hello-txiki-library | `021b70f64534b4816de70ed81c052f9f23afec85402bcd7f8104ed8ec6052e3d` | 0/63 | None | [report](https://www.virustotal.com/gui/file/021b70f64534b4816de70ed81c052f9f23afec85402bcd7f8104ed8ec6052e3d) |
 | libhello-native.dylib | `ae504ecc69c07e9d1442f1d81846dcf8ba1a00216f5eeca8c204d2d8abcbb60e` | 0/63 | None | [report](https://www.virustotal.com/gui/file/ae504ecc69c07e9d1442f1d81846dcf8ba1a00216f5eeca8c204d2d8abcbb60e) |
 | tjs | `3cfafce692abb5845d26ba3fe9ab494299857c5d396000041bb9341515b517ec` | 0/63 | None | [report](https://www.virustotal.com/gui/file/3cfafce692abb5845d26ba3fe9ab494299857c5d396000041bb9341515b517ec) |
