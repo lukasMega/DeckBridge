@@ -76,7 +76,7 @@ flowchart TD
     subgraph "USB worker thread (own libuv loop)"
         REND["image-render.ts<br/>transform + image cache"]
         IMG["deckbridge-native<br/>Rust cdylib (libdeckbridge_native.*)<br/>JPEG resize/rotate — sync FFI"]
-        MIR["USB Driver<br/>ElgatoHidDriver / MiraboxDriver<br/>FFI → libhidapi"]
+        MIR["USB Driver<br/>Elgato / Mirabox / AKP05 / Ulanzi<br/>FFI → libhidapi"]
     end
 
     ELGATO <-- "TCP CORA" --> EL_SERVER
@@ -86,7 +86,7 @@ flowchart TD
     WEB <-- "WS / HTTP" --> BROWSER
     APP -- "renderCoraImage()<br/>raw CORA bytes + format" --> HOST
     HOST -- "postMessage<br/>'image' {bytes, format}" --> REND
-    REND -- "image_proc_transform() FFI<br/>(Mirabox 293/293S/K1 Pro)" --> IMG
+    REND -- "image_proc_transform() FFI<br/>(sidecar models, e.g. 293S, K1 Pro)" --> IMG
     IMG -- "native JPEG/BMP bytes" --> REND
     REND -- "sendImage() (native bytes)" --> MIR
     MIR -- "postMessage<br/>key events + imageSent" --> HOST
@@ -99,8 +99,8 @@ flowchart TD
 ### Concurrency model
 
 Per connected device, DeckBridge's core loop runs on **two threads** joined only by
-`postMessage`. Two further worker types sit outside that loop (HID enumeration and plugins;
-see *Supporting workers*), for **four** thread contexts in total:
+`postMessage`. Three further worker types sit outside that loop (HID enumeration, plugins and
+extensions; see *Supporting workers*), for **five** thread contexts in total:
 
 - **Main thread** — the CORA TCP servers (Elgato primary/child), the WebUI HTTP/WebSocket
   server, and the orchestration forwarding each received CORA image to the worker. It must stay
@@ -111,7 +111,7 @@ see *Supporting workers*), for **four** thread contexts in total:
   JPEG/BMP **transform** (`image-render.ts` → `image_proc_transform` FFI, ~1 ms) + LRU **image
   cache**, then HID I/O (`hid_write` uploads, `hid_read_timeout` key polling). The main thread
   hands over raw CORA bytes via `WorkerHidDriver.renderCoraImage()`, so neither the transform
-  nor a large upload stalls the ACK loop (P1). One generic worker (`hid-worker.ts`, proxied by
+  nor a large upload stalls the ACK loop. One generic worker (`hid-worker.ts`, proxied by
   `WorkerHidDriver`) serves every device; `USB_DRIVERS`
   ([usb-drivers.ts](../ts/src/devices/usb-drivers.ts)) picks by `model.protocol`:
   `ElgatoHidDriver` (MK.2, Mini), `MiraboxDriver` (293/293S/K1 Pro), `Akp05Driver`
@@ -280,14 +280,17 @@ and all, by decision; `--redact-commands` opts out, and a review notice is the f
 
 At startup `app.ts` constructs a `DriverManager`
 ([driver-manager.ts](../ts/src/main/driver-manager.ts)); `probeAndOpen()` iterates
-`DEVICE_MODELS` in priority order and returns the first device that opens. It delegates three
-concerns: `driver-manager-discovery.ts` (`HidDiscovery`) scans on the scan worker and answers
-presence/path/serial queries from that snapshot; `worker-pool.ts` (`WorkerPool`) keeps the
-parked worker of a failed open for reuse (shared with the dock scan); `driver-manager-pacing.ts`
-(`ProbePacer`) owns the reconnect state — the one pending retry timer, the failed-attempt count
-the tray shows, and the probe-in-flight flag. `DriverManager` itself holds only the mode
-(`'real'`/`'mock'`); the driver is dock 0's (`Dock.driver`). Tests inject fakes of the first two
-through `DriverManagerDeps`.
+`DEVICE_MODELS` in priority order and returns the first device that opens. It delegates:
+
+- `driver-manager-discovery.ts` (`HidDiscovery`): scans on the scan worker and answers
+  presence/path/serial queries from that snapshot;
+- `worker-pool.ts` (`WorkerPool`): keeps the parked worker of a failed open for reuse (shared
+  with the dock scan);
+- `driver-manager-pacing.ts` (`ProbePacer`): the reconnect state — the one pending retry timer,
+  the failed-attempt count the tray shows, the probe-in-flight flag.
+
+`DriverManager` itself holds only the mode (`'real'`/`'mock'`); the driver is dock 0's
+(`Dock.driver`). Tests inject fakes of the first two through `DriverManagerDeps`.
 
 <details>
 <summary>Adaptive probe backoff</summary>
@@ -446,19 +449,22 @@ tray/key-activity coupling) plus one **scanned** dock. Turning it off tears the 
 down. `MAX_DOCKS` (= 4) is the structural ceiling: it sizes the dock-index/CORA-port space, not
 the user-facing limit.
 
-Every dock is one **`Dock`** ([dock.ts](../ts/src/main/dock.ts)): a **`CoraDock`** server pair
-([cora-dock.ts](../ts/src/main/cora-dock.ts), which owns the pairing watchdog, `applyModel()` and
-`startWithRetry()`), whichever driver is attached (`attach()`/`detach()` — a `DockDriver`
-([devices/driver.ts](../ts/src/devices/driver.ts)): the `WorkerHidDriver` proxy, or `MockDriver`
-whose worker-only calls are no-ops, so no call site needs `?.`), the per-device identity and
-`DockPrefs`, the `ExtraKeyWidgets` scheduler, knob (`EncoderActions`) and side-key
-(`ExtraKeyActions`) overrides, and its own last-frame store (`LastFrames`,
-[dock-frames.ts](../ts/src/main/dock-frames.ts)). The Dock handles the CORA side itself: images
-(`wireDockImages()`: driver, then frame store, then WebUI mirror), Elgato-app brightness (unless
-the per-device override is on), and pairing (`markPaired`, auto-restart notice, the ~1 s
-brightness re-push). Everything a Dock reports goes through optional `DockHooks` (status,
-disconnect, key activity, WebUI mirrors, …), so the WebUI mirror is just the hook set the caller
-passes.
+Every dock is one **`Dock`** ([dock.ts](../ts/src/main/dock.ts)). It holds:
+
+- a **`CoraDock`** server pair ([cora-dock.ts](../ts/src/main/cora-dock.ts): pairing watchdog,
+  `applyModel()`, `startWithRetry()`);
+- the attached `DockDriver` ([devices/driver.ts](../ts/src/devices/driver.ts), via
+  `attach()`/`detach()`): the `WorkerHidDriver` proxy, or `MockDriver`, whose worker-only calls
+  are no-ops so no call site needs `?.`;
+- the device identity and `DockPrefs`, the `ExtraKeyWidgets` scheduler, and the knob
+  (`EncoderActions`) and side-key (`ExtraKeyActions`) overrides;
+- its own last-frame store (`LastFrames`, [dock-frames.ts](../ts/src/main/dock-frames.ts)).
+
+The Dock handles the CORA side itself: images (`wireDockImages()`: driver, then frame store, then
+WebUI mirror), Elgato-app brightness (unless the per-device override is on), and pairing
+(`markPaired`, auto-restart notice, the ~1 s brightness re-push). Everything a Dock reports goes
+through optional `DockHooks` (status, disconnect, key activity, WebUI mirrors, …), so the WebUI
+mirror is just the hook set the caller passes.
 
 **Page-following layouts.** The side keys and strip zones can show a different layout per Elgato
 page. The USB worker already hashes every CORA frame for the image cache; it sends that hash to the main
@@ -480,15 +486,18 @@ re-match (`pagesChanged`).
 panel is the **effective** one, computed by the per-dock `DockStandby`
 ([dock-standby.ts](../ts/src/main/dock-standby.ts), pure maths in
 [standby-policy.ts](../ts/src/main/standby-policy.ts), injectable clock, main-thread timers
-only). It owns the display state (`active | dimmed | night | standby | off`), the input gate that
-swallows a waking press at the single choke point in `wireDriver`, the 15 s app-gone debounce
-over the CORA child link, and the optional sleep/wake shell hooks
-([standby-hooks.ts](../ts/src/main/standby-hooks.ts)). `StandbyClockPainter`
-([standby-clock.ts](../ts/src/main/standby-clock.ts)) paints the standby clock; the app's frames
-come back from `LastFrames`. The only new worker message is `setSleep`, sent solely for a model
-that declares `sleep`; the rest reuses `setBrightness` and the splash path. The WebUI reads the
-state from the ordinary `status` broadcast (`displayState`, `effectiveBrightness`) and edits
-settings through `GET`/`POST /api/standby`.
+only). It owns:
+
+- the display state (`active | dimmed | night | standby | off`);
+- the input gate in `wireDriver` that swallows a waking press;
+- the 15 s app-gone debounce over the CORA child link;
+- the optional sleep/wake shell hooks ([standby-hooks.ts](../ts/src/main/standby-hooks.ts)).
+
+`StandbyClockPainter` ([standby-clock.ts](../ts/src/main/standby-clock.ts)) paints the standby
+clock; the app's frames come back from `LastFrames`. The only new worker message is `setSleep`,
+sent only for a model that declares `sleep`; the rest reuses `setBrightness` and the splash
+path. The WebUI reads the state from the `status` broadcast (`displayState`,
+`effectiveBrightness`) and edits settings through `GET`/`POST /api/standby`.
 
 </details>
 
@@ -497,22 +506,25 @@ settings through `GET`/`POST /api/standby`.
 
 `DriverManager` emits one `'changed'` event for any dock/probe state change (dock attached or
 stopped, brightness, pairing, rename, failed probe); app.ts refreshes the WebUI dock list and
-the tray from that one listener. It keeps every live dock in one `Map<index, Dock>`: WebUI
-per-dock actions go to `driverManager.dock(i)` (or `dockForDevice(deviceKey)` for an identity
-edit), `getDockStatuses()` lists every dock with a driver attached, and an image/key-map tuning
-change loops the map (`Dock.applyTuning()` re-derives the effective model from the registry
-entry). Dock 0's servers live for the process: `DriverManager` attaches each newly probed driver
-to it, detaches it on unplug, and `attach()` replays the app's last frames over the splash when
-the same model returns (the Elgato app keeps its pairing and never re-pushes).
+the tray from that one listener. It keeps every live dock in one `Map<index, Dock>`:
+
+- WebUI per-dock actions go to `driverManager.dock(i)` (`dockForDevice(deviceKey)` for an
+  identity edit);
+- `getDockStatuses()` lists every dock with a driver attached;
+- an image/key-map tuning change loops the map (`Dock.applyTuning()` re-derives the effective
+  model from the registry entry).
+
+Dock 0's servers live for the process: `DriverManager` attaches each newly probed driver and
+detaches it on unplug. When the same model returns, `attach()` replays the app's last frames
+over the splash (the Elgato app keeps its pairing and never re-pushes).
 
 </details>
 
-**`DockScanner`** ([dock-scanner.ts](../ts/src/main/dock-scanner.ts)) runs its own scan timer
-(every `HID_POLL_INTERVAL_MS`) over HID paths not claimed by the primary or another scanned
-dock, and builds a `Dock` per newly found unit (`createDock()`) into that same map, claiming its
-HID path and drawing its index from a pool of free indices (1..cap-1, lowest wins). With
-multi-deck off the pool is **empty and the timer never runs**: a single connected deck ends all
-USB enumeration, rather than a 3 s tick for the life of the process.
+**`DockScanner`** ([dock-scanner.ts](../ts/src/main/dock-scanner.ts)) scans every
+`HID_POLL_INTERVAL_MS` over HID paths no other dock claims. Each new unit gets a `Dock`
+(`createDock()`) in the same map, with its HID path claimed and the lowest free index
+(1..cap-1). With multi-deck off the free-index pool is **empty and the timer never runs**: a single
+connected deck ends all USB enumeration, rather than a 3 s tick for the life of the process.
 
 A scanned dock is self-contained: its own CORA server pair on ports strided by
 `CORA_PORT_STRIDE` (`5343 + 2·index` / `5344 + 2·index`), its own mDNS advertisement and
@@ -685,11 +697,11 @@ content changed.
 <details>
 <summary>Text layout, fonts and size preview</summary>
 
-Layout uses one of three six-rung font ladders (`assets/font-atlas.ts`: Spleen monospace,
-proportional X11 Helvetica with per-glyph advances, or **Slim** = Barlow Condensed, OFL-1.1,
-rasterized anti-aliased at generate time into a 4-bit alpha atlas with tight per-glyph boxes),
-per the key's `style` (`ExtraKeyTextStyle`: size step or `'fit'`, wrap, font, alignment,
-padding, line gap −8..8 px, tight lines, bold/outline, ellipsis). Rasterization stamps 1-bit
+Layout uses one of three six-rung font ladders in `assets/font-atlas.ts`: Spleen monospace,
+proportional X11 Helvetica with per-glyph advances, or **Slim** (Barlow Condensed, OFL-1.1,
+pre-rasterized into a 4-bit anti-aliased alpha atlas with tight per-glyph boxes). The key's
+`style` (`ExtraKeyTextStyle`) picks it, plus size step or `'fit'`, wrap, alignment, padding,
+line gap −8..8 px, tight lines, bold/outline and ellipsis. Rasterization stamps 1-bit
 glyphs and blends alpha glyphs over the canvas. `POST /api/extra-key/preview` re-lays the last
 painted lines at every size in that style for the size picker; that is exact because the lines
 don't depend on the size. All atlases hold ASCII, Latin-1 and `…`; their shared glyph index is
@@ -774,7 +786,7 @@ and embedded into the main bundle through a virtual module:
 
 | Pass | Entry | Virtual module | Also written to (debug) |
 |---|---|---|---|
-| 1 | `hid-worker.ts` (generic USB worker — Mirabox + Elgato gen1/gen2) | `virtual:hid-worker` | `dist/hid-worker.js` |
+| 1 | `hid-worker.ts` (generic USB worker — Elgato, Mirabox, AKP05, Ulanzi) | `virtual:hid-worker` | `dist/hid-worker.js` |
 | 2 | `hid-scan-worker.ts` (HID enumeration, see [Supporting workers](#supporting-workers)) | `virtual:hid-scan-worker` | `dist/hid-scan-worker.js` |
 | 3 | `plugin-worker.ts` (see [Plugins and extra-key widgets](#plugins-and-extra-key-widgets)) | `virtual:plugin-worker` | `dist/plugin-worker.js` |
 | 4 | `extension-worker.ts` (see [Supporting workers](#supporting-workers)) | `virtual:extension-worker` | `dist/extension-worker.js` |
@@ -799,17 +811,20 @@ dylibs).
 
 ```mermaid
 flowchart LR
-    WTS["hid-worker.ts<br/>(+ devices/mirabox/driver.ts, devices/elgato/driver.ts, ffi/hidapi.ts)"]
+    WTS["hid-worker.ts<br/>(+ devices/*/ drivers, ffi/hidapi.ts)"]
     SWTS["hid-scan-worker.ts<br/>(+ devices/registry.ts, ffi/hid-discovery.ts)"]
     PWTS["plugin-worker.ts"]
+    XWTS["extension-worker.ts"]
     TS["app.ts<br/>+ rest of src"]
     EB1["esbuild pass 1<br/>bundle USB worker"]
     EBS["esbuild pass 2<br/>bundle HID scan worker"]
     EBP["esbuild pass 3<br/>bundle plugin worker"]
+    EBX["esbuild pass 4<br/>bundle extension worker"]
     WSTR["worker ESM string"]
     SWSTR["scan worker ESM string"]
     PWSTR["plugin worker ESM string"]
-    EB2["esbuild pass 4<br/>bundle main"]
+    XWSTR["extension worker ESM string"]
+    EB2["esbuild pass 5<br/>bundle main"]
     BUNDLE["ts/dist/bundle.js<br/>~2.2 MB ESM<br/>(worker strings + native dylibs inlined)"]
     TJSC["tjs compile<br/>QuickJS bytecode"]
     BIN["./deckbridge<br/>standalone binary"]
@@ -817,9 +832,11 @@ flowchart LR
     WTS --> EB1 --> WSTR
     SWTS --> EBS --> SWSTR
     PWTS --> EBP --> PWSTR
+    XWTS --> EBX --> XWSTR
     WSTR -->|"virtual:hid-worker"| EB2
     SWSTR -->|"virtual:hid-scan-worker"| EB2
     PWSTR -->|"virtual:plugin-worker"| EB2
+    XWSTR -->|"virtual:extension-worker"| EB2
     TS --> EB2 --> BUNDLE
     BUNDLE -->|"embed bytecode"| TJSC --> BIN
 
@@ -965,7 +982,7 @@ graph LR
     EK["extra-keys.ts<br/>ExtraKeyWidgets · widget rendering"]
 
     HOST_HID["hid-worker-host.ts<br/>WorkerHidDriver (proxy)"]
-    WRK_HID["hid-worker.ts<br/>generic USB worker entry<br/>(Elgato + Mirabox)"]
+    WRK_HID["hid-worker.ts<br/>generic USB worker entry<br/>(Elgato, Mirabox, AKP05, Ulanzi)"]
     PROTO_HID["hid-worker-protocol.ts<br/>worker message types"]
     HID_BASE["devices/elgato/driver.ts<br/>ElgatoHidDriver"]
     MIR["devices/mirabox/driver.ts<br/>MiraboxDriver (USB HID)"]

@@ -26,10 +26,11 @@ Try it in your browser: [live demo](https://lukasmega.github.io/DeckBridge/demo/
 > buttons (5×3) like the Stream Deck MK.2.
 
 > [!IMPORTANT]
-> **Use Elgato Stream Deck app 7.6.0.** Version 7.6.1 closes the connection to DeckBridge
-> when both run on the same computer, so the deck never pairs
-> ([#257](https://github.com/lukasMega/DeckBridge/issues/257)). If you already updated,
-> reinstall 7.6.0 until a fix is released.
+> **Elgato Stream Deck app 7.6.1 on the same computer.** Version 7.6.1 closes the connection
+> to DeckBridge when both run on the same computer, so the deck never pairs
+> ([#257](https://github.com/lukasMega/DeckBridge/issues/257)). Use app 7.6.0, or run the
+> **Fix pairing** wizard in DeckBridge to set up a relay on another device, in WSL, Apple
+> container or OrbStack: [Same-computer pairing](https://lukasmega.github.io/DeckBridge/elgato-same-computer).
 
 > **🛠 How it was built:** DeckBridge started as a small personal project. The code was
 > written largely with [Claude Code](https://claude.com/claude-code) (mostly Opus), but the
@@ -58,6 +59,7 @@ See **[Supported devices](https://lukasmega.github.io/DeckBridge/devices)**. Sel
 | Stream Deck MK.2 | 15 buttons (5×3) | 72×72 | elgato-gen2 |
 | Stream Deck Mini | 6 buttons (3×2) | 80×80 | elgato-gen1 |
 | Mirabox 293V3 | 15 buttons (5×3) | 112×112 | mirabox-cora |
+| Mirabox 293 (gen 1) | 15 buttons (5×3) | 100×100 | mirabox-cora |
 | Mirabox 293S | 15 buttons (5×3) | 85×85 | mirabox-cora-v1 |
 | Mirabox K1 Pro | 6 buttons (3×2) | 64×64 | mirabox-cora |
 | Fifine AmpliGame D6 (rev. 2) | 15 buttons (5×3) | 112×112 | mirabox-cora |
@@ -84,15 +86,21 @@ See **[Supported devices](https://lukasmega.github.io/DeckBridge/devices)**. Sel
 
 </details>
 
+More untested clones (AKP05 family, Mirabox N4 family, upHere 293V3, Mars Gaming MSD-PRO,
+Soomfon, Streonor, Redragon) are in [Supported devices](https://lukasmega.github.io/DeckBridge/devices).
+
 Mirabox 293V3 also matches the HSV293SV3 / "293S V3" refresh — untested.
 
 > [!NOTE] <details><summary>details about supported devices</summary>
 > Hardware-tested on macOS: Stream Deck MK.2, Stream Deck Mini, 293V3, 293S, K1 Pro,
 > Fifine AmpliGame D6 (rev. 2), Ajazz AKP05E, and Ulanzi D200.
 > <br/><br>
-> The Ajazz AKP153 rev. 2 models, the Fifine AmpliGame D6 rev. 1, the 7 v1
+> Hardware-tested on Windows: Mirabox 293 (gen 1), Ajazz AKP153E (rev. 2), and Mars Gaming
+> MSD-ONE (Rev 2).
+> <br/><br>
+> The Ajazz AKP153R rev. 2, the Fifine AmpliGame D6 rev. 1, the 7 v1
 > rebadges of the 293S board (Ajazz AKP153/E/R rev. 1, Mars Gaming MSD-ONE, Mad Dog GK150K,
-> Risemode Vision 01, TMICE Stream Controller), and the Linux/Windows builds are implemented
+> Risemode Vision 01, TMICE Stream Controller), and the Linux build are implemented
 > but not hardware-verified. The Ajazz rev. 2 boards and the Fifine D6 are the same hardware
 > as the 293V3 behind a different USB VID/PID, so they reuse the 293V3 model verbatim (the
 > D6 ships in two revisions that differ only in USB packet size: 512 bytes for PID `0x0007`,
@@ -107,7 +115,8 @@ Mirabox 293V3 also matches the HSV293SV3 / "293S V3" refresh — untested.
 
 </details>
 
-> **Platform status:** DeckBridge is currently **tested on macOS only**.
+> **Platform status:** DeckBridge is **tested mainly on macOS**. Windows is verified for
+> three models (see above); Linux is untested.
 
 ## Quick start
 
