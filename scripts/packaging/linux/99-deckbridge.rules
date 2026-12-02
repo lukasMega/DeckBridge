@@ -49,6 +49,9 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="0300", ATTRS{idProduct}=="3010", TAG+="uacc
 # Ajazz AKP153R (rev. 2) (vendor 0x0300)
 KERNEL=="hidraw*", ATTRS{idVendor}=="0300", ATTRS{idProduct}=="3011", TAG+="uaccess", MODE="0660", GROUP="plugdev"
 
+# Mars Gaming MSD-ONE (Rev 2) (vendor 0x0b00)
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b00", ATTRS{idProduct}=="1005", TAG+="uaccess", MODE="0660", GROUP="plugdev"
+
 # Fifine AmpliGame D6 (vendor 0x3142)
 KERNEL=="hidraw*", ATTRS{idVendor}=="3142", ATTRS{idProduct}=="0007", TAG+="uaccess", MODE="0660", GROUP="plugdev"
 

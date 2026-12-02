@@ -488,8 +488,8 @@ test('ulanzi-d200 page spec: the wide slot "3_2" is grid cell 13', () => {
 
 console.log('\ndevice-models: DEVICE_MODELS ordering');
 
-test('DEVICE_MODELS contains exactly 34 models', () => {
-  assert.equal(DEVICE_MODELS.length, 34);
+test('DEVICE_MODELS contains exactly 35 models', () => {
+  assert.equal(DEVICE_MODELS.length, 35);
 });
 
 test('DEFAULT_MODEL is MK2_MODEL', () => {

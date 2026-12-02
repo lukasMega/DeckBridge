@@ -773,6 +773,104 @@ capabilities: {
 
 **Derived from:** opendeck-akp153 (src/mappings.rs) · keydeck
 
+### Mars Gaming MSD-ONE (Rev 2) \{#mars-msd-one-rev2}
+
+`mars-msd-one-rev2` · `mirabox-cora` · ✓ tested (Windows, 2026-12-01) · [compare entry](./devices.mdx#mars-msd-one-rev2)
+
+```text
+mk2 index → wire image id  (5×3, row-major)
+
+   0   1   2   3   4      13  10   7   4   1
+   5   6   7   8   9      14  11   8   5   2
+  10  11  12  13  14      15  12   9   6   3
+
+  extra keys (outside the CORA grid): 16, 17, 18
+```
+
+```js
+keyMap: {
+  "coraToWireImage": [
+    13,
+    10,
+    7,
+    4,
+    1,
+    14,
+    11,
+    8,
+    5,
+    2,
+    15,
+    12,
+    9,
+    6,
+    3
+  ],
+  "wireInputToCora": [
+    -1,
+    4,
+    9,
+    14,
+    3,
+    8,
+    13,
+    2,
+    7,
+    12,
+    1,
+    6,
+    11,
+    0,
+    5,
+    10
+  ],
+  "extraKeys": [
+    16,
+    17,
+    18
+  ]
+}
+cora: {
+  "productId": 0x00a5,
+  "advertiseAs": "mk2",
+  "usePhysicalIdentity": false
+}
+splash: {
+  "transformOverride": {
+    "rotate": 180
+  }
+}
+capabilities: {
+  "batchImageTransfers": {
+    "configured": null,
+    "effective": false
+  },
+  "widgetDisplays": [
+    {
+      "wireId": 16,
+      "size": "95×95",
+      "label": "Top"
+    },
+    {
+      "wireId": 17,
+      "size": "95×95",
+      "label": "Middle"
+    },
+    {
+      "wireId": 18,
+      "size": "95×95",
+      "label": "Bottom"
+    }
+  ],
+  "touchStripDisplay": null,
+  "extraKeyInputs": null,
+  "emulations": [],
+  "defaultAdvertiseAs": "mk2"
+}
+```
+
+**Derived from:** hardware-tested (Windows) · opendeck-akp153 (src/mappings.rs)
+
 ### Fifine AmpliGame D6 \{#fifine-d6}
 
 `fifine-d6` · `mirabox-cora` · — untested · [compare entry](./devices.mdx#fifine-d6)

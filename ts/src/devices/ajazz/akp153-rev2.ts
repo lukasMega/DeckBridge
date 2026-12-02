@@ -1,4 +1,4 @@
-import type { DeviceModel } from '../driver.js';
+import type { DeviceImageSpec, DeviceModel } from '../driver.js';
 import { MIRABOX_293_MODEL } from '../mirabox/mirabox-293.js';
 
 /** Ajazz AKP153E / AKP153R **rev. 2** — the Mirabox 293V3 protocol behind a different
@@ -36,4 +36,27 @@ export const AJAZZ_AKP153R_REV2_MODEL: DeviceModel = {
   id: 'ajazz-akp153r-rev2',
   name: 'Ajazz AKP153R (rev. 2)',
   usbProductIds: [0x3011],
+};
+
+const SIDE_KEY_IMAGE: DeviceImageSpec = {
+  ...AJAZZ_AKP153E_REV2_MODEL.image,
+  rotate: 270,
+};
+
+export const MARS_MSD_ONE_REV2_MODEL: DeviceModel = {
+  ...AJAZZ_AKP153E_REV2_MODEL,
+  id: 'mars-msd-one-rev2',
+  name: 'Mars Gaming MSD-ONE (Rev 2)',
+  vendor: 'mars-gaming',
+  usbVendorId: 0x0b00,
+  usbProductIds: [0x1005],
+  widgetDisplays: [
+    { wireId: 16, label: 'Top', image: SIDE_KEY_IMAGE, standalone: true },
+    { wireId: 17, label: 'Middle', image: SIDE_KEY_IMAGE, standalone: true },
+    { wireId: 18, label: 'Bottom', image: SIDE_KEY_IMAGE, standalone: true },
+  ],
+  keyMap: {
+    ...AJAZZ_AKP153E_REV2_MODEL.keyMap,
+    extraKeys: [16, 17, 18],
+  },
 };

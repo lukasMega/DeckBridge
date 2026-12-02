@@ -5,7 +5,6 @@ import { MIRABOX_293_MODEL } from './mirabox/mirabox-293.js';
 import { MIRABOX_293_GEN1_MODEL } from './mirabox/mirabox-293-gen1.js';
 import { MIRABOX_293S_MODEL } from './mirabox/mirabox-293s.js';
 import { MIRABOX_K1PRO_MODEL } from './mirabox/mirabox-k1pro.js';
-import { AJAZZ_AKP153E_REV2_MODEL, AJAZZ_AKP153R_REV2_MODEL } from './ajazz/akp153-rev2.js';
 import { AJAZZ_AKP05E_MODEL } from './ajazz/akp05e.js';
 import { AJAZZ_AKP05_MODEL } from './ajazz/akp05.js';
 import { FIFINE_D6_MODEL, FIFINE_D6_REV2_MODEL } from './fifine/fifine-d6.js';
@@ -15,6 +14,11 @@ import { AKP153_V1_CLONE_MODELS } from './rebadge/akp153-v1-clones.js';
 import { AKP05_CLONE_MODELS } from './rebadge/akp05-clones.js';
 import { K1PRO_CLONE_MODELS } from './rebadge/k1pro-clones.js';
 import { STREAM_DECK_PLUS_MODEL } from './elgato/plus.js';
+import {
+  AJAZZ_AKP153E_REV2_MODEL,
+  AJAZZ_AKP153R_REV2_MODEL,
+  MARS_MSD_ONE_REV2_MODEL,
+} from './ajazz/akp153-rev2.js';
 
 // Probe order: Elgato first (priority over Mirabox), then 293V3 before 293S. Everything
 // after that has a unique VID/PID pair, so its position is cosmetic — the one near-clash,
@@ -29,6 +33,7 @@ export const DEVICE_MODELS: DeviceModel[] = [
   AJAZZ_AKP05_MODEL,
   AJAZZ_AKP153E_REV2_MODEL,
   AJAZZ_AKP153R_REV2_MODEL,
+  MARS_MSD_ONE_REV2_MODEL,
   FIFINE_D6_MODEL,
   FIFINE_D6_REV2_MODEL,
   ULANZI_D200_MODEL,

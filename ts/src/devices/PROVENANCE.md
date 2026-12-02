@@ -218,6 +218,10 @@ rotation, and 95×95 image size are now device-specific. The reporter found inhe
 both opendeck-akp153 `src/mappings.rs` and keydeck
 `driver/devices/Ajazz-AKP153E-0x3010.json`, which independently specify 95×95.
 
+Mars Gaming MSD-ONE rev. 2 (`0x0b00:0x1005`) reuses the AKP153E rev. 2 model (mapping,
+95×95, 90° rotation). It adds the right column (wire ids 16–18) as three display-only
+widget displays rotated 270°. Hardware-tested on Windows in PR #315.
+
 Rev. 1 (`0x0300:0x1010` / `0x1020`) is a v1/512-byte device and is deliberately NOT
 covered here; it needs the 293S-style model instead (see below).
 
@@ -303,5 +307,6 @@ opendeck-akp05, the Mirabox SDK and VT-Ragnaros. opendeck-akp05 queries usage pa
 | `0x0b00:0x1000` | Mars MSD-ONE             | v1            | `rebadge/akp153-v1-clones.ts` |
 | `0x0b00:0x1001` | Mars MSD-TWO (keydeck)   | v2            | unsupported                   |
 | `0x0b00:0x1003` | Mars MSD-PRO             | AKP05         | `rebadge/akp05-clones.ts`     |
+| `0x0b00:0x1005` | Mars MSD-ONE rev. 2      | v3            | `ajazz/akp153-rev2.ts`        |
 | `0x5500:0x1001` | Mirabox 293 (original)   | v3 CRT, 512 B | `mirabox/mirabox-293-gen1.ts` |
 | `0x6602:0x1001` | Mirabox N4 (not the 293) | AKP05         | `rebadge/akp05-clones.ts`     |

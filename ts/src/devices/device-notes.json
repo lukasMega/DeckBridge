@@ -191,6 +191,17 @@
         "jasonkoon/sd-connect"
       ]
     },
+    "mars-msd-one-rev2": {
+      "tested": { "status": true, "platform": "Windows", "date": "2026-12-01" },
+      "summary": "Rev. 2 of the Mars Gaming MSD-ONE (0x0b00:0x1005), using the Mirabox 293V3 protocol with 95×95 key images and three standalone right-column widget displays (wire ids 16–18).",
+      "alsoSoldAs": [],
+      "quirks": [
+        "Hardware-tested on Windows: uses the same v3 protocol, 95×95 key geometry, and key mapping as ajazz-akp153e-rev2.",
+        "The 6th column (wire ids 16, 17, 18) has no physical switches and operates as three standalone widget displays with rotate: 270.",
+        "Do not confuse rev. 2 (PID 0x1005, v3, 1024-byte packets) with rev. 1 (PID 0x1000, v1, 512-byte packets)."
+      ],
+      "sources": ["hardware-tested (Windows)", "opendeck-akp153 (src/mappings.rs)"]
+    },
     "fifine-d6-rev2": {
       "tested": { "status": true, "platform": "macOS", "date": "2026-09-11" },
       "summary": "Rev. 2 of the Fifine AmpliGame D6 (PID 0x0060) — the 293V3 board behind VID 0x3142, writing at 1024-byte packets.",
