@@ -107,7 +107,7 @@ Once per DeckBridge start:
 2. DeckBridge waits the grace delay (default **10 s**) for the app to attach by itself.
 3. If it has not attached, DeckBridge quits the app (deeplink, then kill as fallback), waits a few seconds, and starts it again.
 
-It is skipped, with a one-line log saying why, when: it already ran in this process; the toggle is off; a dock was never paired; the app is not running locally; every paired dock is attached; or the app holds the USB deck itself (the "Elgato conflict" state, see [Web UI states](./features.md#web-ui-states)), because a restart could let it grab the hardware back mid-handoff.
+It is skipped (one log line says why) when it already ran, the toggle is off, no dock was ever paired, the app does not run locally, every paired dock is attached, or the app holds the USB deck ("Elgato conflict", see [Web UI states](./features.md#web-ui-states)), since a restart could let it take the deck back mid-handoff.
 
 </details>
 

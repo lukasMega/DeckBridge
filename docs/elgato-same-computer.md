@@ -3,7 +3,7 @@ sidebar_position: 7
 sidebar_label: Elgato on the same computer
 title: Elgato app 7.6.1 on the same computer as DeckBridge
 slug: /elgato-same-computer
-description: Elgato Stream Deck 7.6.1 refuses a network dock on its own computer. Fix it with the Fix pairing wizard in DeckBridge - use app 7.6.0, a relay on another device, a relay in WSL on Windows, or a relay in Apple container or OrbStack on a Mac.
+description: Elgato Stream Deck app 7.6.1 refuses a network dock on its own computer. Fix it with the Fix pairing wizard - app 7.6.0, or a relay on another device, in WSL on Windows, or in Apple container or OrbStack on a Mac.
 ---
 
 # Elgato app 7.6.1 on the same computer as DeckBridge
@@ -35,9 +35,9 @@ agrees to connect. With any relay, add the relay's IP in the Stream Deck app as 
 DeckBridge stops announcing itself while a relay is set up. **Turn off relay** in Settings undoes this.
 
 <details>
-<summary>Compare the fixes: memory, disk, setup time, cost</summary>
+<summary>Compare the fixes: extra memory, disk, setup time, cost</summary>
 
-| Fix | Memory | Disk | Setup | Cost | Needs |
+| Fix | Extra memory | Disk | Setup | Cost | Needs |
 |---|---|---|---|---|---|
 | Use Stream Deck app 7.6.0 | none | none | ~5 min | free | Turn off app updates. You miss newer app fixes. |
 | Relay on another device | ~15 MB on that device | ~30 MB | ~5 min | free if you own one (Raspberry Pi Zero 2 W ~$15) | 64-bit Linux, macOS or Windows; stays on |
@@ -201,9 +201,9 @@ Firewall fix, in an admin PowerShell *(unverified; the adapter name may differ b
 New-NetFirewallRule -DisplayName "DeckBridge WSL relay" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 5343,5344 -InterfaceAlias "vEthernet (WSL*)"
 ```
 
-The first start downloads the Linux release zip of the same version from GitHub (`linux-x86_64`, or
-`linux-arm64` on Windows on ARM), checks its SHA256 checksum and unzips it into the cache folder. Relay log
-lines go into the DeckBridge log file under `wsl-relay`.
+The first start downloads the matching Linux release from GitHub (`linux-x86_64`, or `linux-arm64` on
+Windows on ARM), checks it against its SHA256 and unzips it into the cache folder. Relay
+log lines go into the DeckBridge log file under `wsl-relay`.
 
 </details>
 
@@ -224,7 +224,7 @@ The relay runs, but the app does not pair:
 ## macOS: pair on the same Mac with Apple container {#macos-container}
 
 :::caution
-New and not yet confirmed to pair with the Stream Deck app. If it fails,
+New. Paired with Stream Deck app 7.6.1 on one Mac (macOS 27.2, Apple silicon) so far. If it fails,
 [open an issue](https://github.com/lukasMega/DeckBridge/issues/257) with the diagnostics report.
 :::
 

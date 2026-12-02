@@ -69,6 +69,13 @@ The last screen offers **Copy report** and **Open GitHub issue**. The second ope
 <details>
 <summary>What the report contains</summary>
 
-A short JSON text with the model id, the Stream Deck model it is shown as (if it emulates one) and the DeckBridge version; your answers at each step and a result per area (`pass`, `fixed`, `fail` or `unknown`); the device tuning saved for that model (the override JSON); and the raw codes of your last few key presses on the first deck, if any. It does not include the rest of `settings.json`, your key commands or file paths.
+A short JSON text with:
+
+- the model id, the emulated Stream Deck model (if any) and the DeckBridge version;
+- your answers and a result per area (`pass`, `fixed`, `fail` or `unknown`);
+- the device tuning saved for that model (override JSON);
+- the raw codes of your last few key presses on the first deck, if any.
+
+It does not include the rest of `settings.json`, your key commands or file paths.
 
 </details>
