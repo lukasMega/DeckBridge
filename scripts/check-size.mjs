@@ -36,8 +36,8 @@ const BUDGETS = {
   // Mars Gaming MSD-ONE Rev 2 model (2026-12-02): measured 12,972 + 1%.
   'hid-scan-worker': 13_102,
   'plugin-worker': 2_733,
-  // Extension worker: worker-side reply cap (2026-10-11); measured size + 1% headroom.
-  'extension-worker': 1_206,
+  // AKP05E key-background frame requests: measured 1,424 bytes + 1% headroom.
+  'extension-worker': 1_439,
 };
 
 const m = await measure();
