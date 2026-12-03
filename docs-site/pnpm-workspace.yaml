@@ -25,6 +25,8 @@ allowBuilds:
 #   uuid                 — sockjs@0.3.24 (via webpack-dev-server) pins `^8.3.2`
 #                          (fix: 11.1.1). Dev server only. Drop once sockjs
 #                          depends on uuid >= 11.1.1.
+#   websocket-driver     — sockjs@0.3.24 pins `^0.7.4` (fix: 0.8.2). Dev server
+#                          only. Drop once sockjs allows 0.8.x.
 #   tinypool             — Docusaurus pins `^1.0.2`; both prototype-pollution
 #                          gadgets are fixed in 2.1.2. Node >=24.13 supports v2.
 #                          Drop once Docusaurus depends on tinypool >=2.1.2.
@@ -43,6 +45,7 @@ overrides:
   qs: "^6.16.0"
   serialize-javascript: "^7.0.5"
   uuid: "^11.1.1"
+  websocket-driver: "^0.8.3"
   tinypool: "^2.1.2"
   postcss-selector-parser: "^7.1.6"
   source-map-js: "^1.2.2"
