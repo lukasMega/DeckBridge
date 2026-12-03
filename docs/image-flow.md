@@ -215,7 +215,7 @@ Source: `worker/hid-work-queue-host.ts`, `worker/hid-worker.ts`,
 
 ### Image-cache hash
 
-`hashJpeg()` (`ts/src/shared/image-hash.ts`) runs on the USB worker for **every** image, hit or
+`hashJpeg()` (`src/ts/src/shared/image-hash.ts`) runs on the USB worker for **every** image, hit or
 miss, *before* the cache lookup — so a cache hit pays it in full. Three constraints shaped
 it, and each one has already been violated once:
 
@@ -250,7 +250,7 @@ little-endian words. Mock and browser decks hash on the main thread because they
 have no USB worker.
 
 Regression tests for all of the above (including the lane-3 family by name) are in
-`ts/test/image-cache.test.ts`.
+`src/ts/test/image-cache.test.ts`.
 
 ## State stored in the WebUI server
 
@@ -290,18 +290,18 @@ the server's `broadcast<K>` and the client's handler table are both typed by it.
 
 | File | Role |
 |---|---|
-| `ts/src/main/dock-frames.ts` | `wireDockImages(childServer, sink)` (main thread, one per dock) — forwards raw CORA bytes via `driver()?.renderCoraImage(...)` (a no-op on the mock), records the dock's `LastFrames` (replug replay, live-tuning repaint), then the WebUI base64 push |
-| `ts/src/transform/image-render.ts` | `renderImage(driver, model, keyIndex, coraBytes, format)` (worker) — transform (deckbridge-native FFI) + LRU cache + CORA→wire remap + `sendImage` to the device |
-| `ts/src/cora/image-assembler.ts` | `assembleImageChunk()` (gen2 JPEG) · `assembleGen1ImageChunk()` (gen1 BMP, BMP `bfSize` trim) |
-| `ts/src/cora/child-server.ts` | `ElgatoChildServer.handleCoraPacket` — dispatches `IMG_CMD_WRITE` / `GEN1_IMG_CMD`, emits `'image'` |
-| `ts/src/transform/image-cache.ts` | `LruCache` (`IMAGE_CACHE_SIZE` = 100; 32 MiB) · `makeCacheKey(modelId, hash)` |
-| `ts/src/transform/translator.ts` | `transformImageForDevice(jpeg, spec)`; native blit and BMP helpers |
-| `ts/src/shared/key-map.ts` | Pure input/image index mappings |
-| `rust/deckbridge-native/src/transform.rs` | Native transforms; EXIF auto-rotation disabled |
-| `ts/src/worker/hid-worker.ts` · `hid-worker-host.ts` | USB worker entry + `WorkerHidDriver` proxy — carry the `'image'` / `'imageSent'` messages across the thread boundary |
-| `ts/src/web/server/image-channel.ts` | Per-dock frame cache · `notifyDockImage()` · `sendSnapshot()` for a new WS client · `replay()` on dock select |
-| `ts/src/web/client/key-preview.ts` | Shared `KeyPreview` grid + image store + `imageSrc()` — single render path for both views |
-| `ts/src/web/client/ui-base.css` | Per-model `.key-grid[data-model] .key-cell img` rotation (single source of truth) |
-| `ts/src/web/client/advanced/key-grid.tsx` | Advanced view — Preact component owning a persistent `KeyPreview`; `rebuild/setModel/setClickable` on `status` changes |
-| `ts/src/web/client/components/KeyGridPreview.tsx` | Simple-view grid lifecycle and profile selection |
-| `ts/src/web/client/lib/ui-ws.ts` | WS message handler — `applyImage`/`resetPreviews`/`flashKey` into the shared image store |
+| `src/ts/src/main/dock-frames.ts` | `wireDockImages(childServer, sink)` (main thread, one per dock) — forwards raw CORA bytes via `driver()?.renderCoraImage(...)` (a no-op on the mock), records the dock's `LastFrames` (replug replay, live-tuning repaint), then the WebUI base64 push |
+| `src/ts/src/transform/image-render.ts` | `renderImage(driver, model, keyIndex, coraBytes, format)` (worker) — transform (deckbridge-native FFI) + LRU cache + CORA→wire remap + `sendImage` to the device |
+| `src/ts/src/cora/image-assembler.ts` | `assembleImageChunk()` (gen2 JPEG) · `assembleGen1ImageChunk()` (gen1 BMP, BMP `bfSize` trim) |
+| `src/ts/src/cora/child-server.ts` | `ElgatoChildServer.handleCoraPacket` — dispatches `IMG_CMD_WRITE` / `GEN1_IMG_CMD`, emits `'image'` |
+| `src/ts/src/transform/image-cache.ts` | `LruCache` (`IMAGE_CACHE_SIZE` = 100; 32 MiB) · `makeCacheKey(modelId, hash)` |
+| `src/ts/src/transform/translator.ts` | `transformImageForDevice(jpeg, spec)`; native blit and BMP helpers |
+| `src/ts/src/shared/key-map.ts` | Pure input/image index mappings |
+| `src/rust/deckbridge-native/src/transform.rs` | Native transforms; EXIF auto-rotation disabled |
+| `src/ts/src/worker/hid-worker.ts` · `hid-worker-host.ts` | USB worker entry + `WorkerHidDriver` proxy — carry the `'image'` / `'imageSent'` messages across the thread boundary |
+| `src/ts/src/web/server/image-channel.ts` | Per-dock frame cache · `notifyDockImage()` · `sendSnapshot()` for a new WS client · `replay()` on dock select |
+| `src/ts/src/web/client/key-preview.ts` | Shared `KeyPreview` grid + image store + `imageSrc()` — single render path for both views |
+| `src/ts/src/web/client/ui-base.css` | Per-model `.key-grid[data-model] .key-cell img` rotation (single source of truth) |
+| `src/ts/src/web/client/advanced/key-grid.tsx` | Advanced view — Preact component owning a persistent `KeyPreview`; `rebuild/setModel/setClickable` on `status` changes |
+| `src/ts/src/web/client/components/KeyGridPreview.tsx` | Simple-view grid lifecycle and profile selection |
+| `src/ts/src/web/client/lib/ui-ws.ts` | WS message handler — `applyImage`/`resetPreviews`/`flashKey` into the shared image store |

@@ -6,22 +6,22 @@ on:
     paths:
       - 'docs/**'
       - 'docs-site/**'
-      - 'patches/**'
-      - 'ts/src/**'
-      - 'ts/scripts/build-demo.mjs'
-      - 'ts/package.json'
-      - 'ts/pnpm-lock.yaml'
+      - 'src/patches/**'
+      - 'src/ts/src/**'
+      - 'src/ts/scripts/build-demo.mjs'
+      - 'src/ts/package.json'
+      - 'src/ts/pnpm-lock.yaml'
       - '.github/workflows/deploy-docs.yml'
   # Build + test docs changes before merge. The deploy job is skipped on PRs.
   pull_request:
     paths:
       - 'docs/**'
       - 'docs-site/**'
-      - 'patches/**'
-      - 'ts/src/**'
-      - 'ts/scripts/build-demo.mjs'
-      - 'ts/package.json'
-      - 'ts/pnpm-lock.yaml'
+      - 'src/patches/**'
+      - 'src/ts/src/**'
+      - 'src/ts/scripts/build-demo.mjs'
+      - 'src/ts/package.json'
+      - 'src/ts/pnpm-lock.yaml'
       - '.github/workflows/deploy-docs.yml'
   workflow_dispatch:
 
@@ -56,7 +56,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: |
             docs-site/pnpm-lock.yaml
-            ts/pnpm-lock.yaml
+            src/ts/pnpm-lock.yaml
 
       - name: Install Chrome (for mermaid prerender)
         id: chrome
@@ -82,11 +82,11 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: 'true'
 
       - name: Install ts deps (demo bundle)
-        working-directory: ts
+        working-directory: src/ts
         run: pnpm install --frozen-lockfile
 
       - name: Build live demo bundle
-        working-directory: ts
+        working-directory: src/ts
         run: node scripts/build-demo.mjs
 
       - name: Test
@@ -122,17 +122,17 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/lightpanda-node
-          key: lightpanda-${{ hashFiles('e2e/.lightpanda-version') }}
+          key: lightpanda-${{ hashFiles('src/e2e/.lightpanda-version') }}
 
       - name: Install e2e deps
-        working-directory: e2e
+        working-directory: src/e2e
         run: pnpm install --frozen-lockfile
         env:
           # Real-renderer checks use the Chrome installed above.
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
 
       - name: Browser e2e (docs)
-        working-directory: e2e
+        working-directory: src/e2e
         run: pnpm run test:docs
         env:
           CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
@@ -142,7 +142,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report-docs
-          path: e2e/test-results
+          path: src/e2e/test-results
           retention-days: 7
 
       - uses: actions/configure-pages@v6

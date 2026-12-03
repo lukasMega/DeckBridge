@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+// Build the SLIM txiki.js runtime from source into $TJS. Fallback for platforms with
+// no prebuilt slim asset (macOS x86_64); the default path is scripts/tjs-download.mjs.
+// Hand-rolls no cmake flags — delegates to the fork's own scripts/build-dist.mjs with
+// `--profile ffi`, the driver its release CI runs, so the output matches the published
+// `txiki-slim-ffi-*` binary. Requires: git, cmake, a C/C++ toolchain, pnpm.
+//
+// Env (same contract as tjs-download.mjs):
+//   TJS            destination path for the runtime binary (vendor/.../build/tjs)
+//   TXIKI_VERSION  release tag to build (e.g. slim-v26.6.0-6)
+
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { platform } from 'node:os';
+import { requireTjsEnv, installTjs, have } from './tjs-common.mjs';
+
+const { TJS, TXIKI_VERSION } = requireTjsEnv();
+
+const isWin = platform() === 'win32';
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const REPO = 'https://github.com/lukasMega/txiki.js-with-slim-builds.git';
+
+// Toolchain preflight: fail with an actionable message, not a build error
+const missing = ['git', 'cmake', 'pnpm'].filter((c) => !have(c));
+if (!isWin && !['cc', 'clang', 'gcc'].some(have)) missing.push('a C/C++ compiler (cc/clang/gcc)');
+
+if (missing.length) {
+  console.error(
+    [
+      `Cannot build txiki.js from source: missing ${missing.join(', ')}.`,
+      '',
+      '  macOS:  xcode-select --install && brew install cmake libffi',
+      '  Debian: sudo apt-get install -y build-essential cmake git libffi-dev',
+      '',
+      'No toolchain? Use the prebuilt runtime instead:  mise run tjs-setup',
+    ].join('\n'),
+  );
+  process.exit(1);
+}
+
+// Build in a dedicated dir so an existing working runtime at $TJS is never
+// clobbered until the new binary exists.
+const srcDir = join(repoRoot, 'vendor', 'txiki.js-src', TXIKI_VERSION);
+const outDir = join(srcDir, 'dist');
+const builtTjs = join(outDir, isWin ? 'tjs.exe' : 'tjs');
+
+function run(cmd, args, opts = {}) {
+  console.log(`$ ${cmd} ${args.join(' ')}`);
+  execFileSync(cmd, args, { stdio: 'inherit', ...opts });
+}
+
+try {
+  // Fresh checkout each run keeps the build deterministic.
+  // maxRetries: a stale clone contains read-only git objects and (on Windows)
+  // files a virus scanner may still hold open — a single rmSync can hit ENOTEMPTY.
+  rmSync(srcDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  mkdirSync(dirname(srcDir), { recursive: true });
+
+  console.log(`Cloning ${REPO} @ ${TXIKI_VERSION} (with submodules) ...`);
+  run('git', ['clone', '--depth=1', '--branch', TXIKI_VERSION, '--recursive', '--shallow-submodules', REPO, srcDir]);
+
+  // build-dist.mjs resolves esbuild from the clone's node_modules and fails if
+  // it isn't there. The fork is a pnpm workspace (since slim-v26.11.0-1);
+  // --filter txiki.js installs the root only, skipping the Docusaurus website
+  // package, which is irrelevant to the runtime. --ignore-scripts is safe:
+  // esbuild's binary ships in the @esbuild/<platform> optional dep.
+  // --pm-on-fail=ignore: use mise's pnpm, not the fork's packageManager pin,
+  // which may ship no native binary for this host (pnpm 11 has no darwin-x64).
+  console.log('Installing build deps (pnpm install --filter txiki.js) ...');
+  run(
+    'pnpm',
+    ['install', '--frozen-lockfile', '--ignore-scripts', '--filter', 'txiki.js', '--pm-on-fail=ignore'],
+    { cwd: srcDir },
+  );
+
+  console.log('Building slim runtime (build-dist.mjs --profile ffi) ...');
+  run(process.execPath, ['scripts/build-dist.mjs', '--profile', 'ffi', '--out', outDir], { cwd: srcDir });
+
+  if (!existsSync(builtTjs)) {
+    console.error(`Build finished but ${builtTjs} not found`);
+    process.exit(1);
+  }
+
+  // Only now that we have a proven slim binary (build-dist.mjs smoke-tests it
+  // itself), install it to $TJS.
+  installTjs(builtTjs, TJS);
+  console.log(`slim tjs installed: ${TJS}`);
+} catch (err) {
+  console.error(`\ntxiki.js source build failed: ${err.message ?? err}`);
+  console.error('If you lack a C/C++ toolchain, fall back to: mise run tjs-setup');
+  process.exit(1);
+}

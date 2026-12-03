@@ -2,5 +2,5 @@ name: DeckBridge CodeQL config
 
 # Vendored upstream fork (no alerts we could fix) and the Tauri tray (large dependency tree).
 paths-ignore:
-  - rust/jpeg-encoder
-  - rust/deckbridge-tray
+  - src/rust/jpeg-encoder
+  - src/rust/deckbridge-tray

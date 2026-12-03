@@ -62,7 +62,7 @@ extension until you switch it on again. Counters of a restarted extension start 
 
 ## Writing an extension
 
-The Statistics source in `ts/src/extensions/statistics/` is a complete example. An
+The Statistics source in `src/ts/src/extensions/statistics/` is a complete example. An
 extension is a folder named after its id:
 
 ```
@@ -196,8 +196,8 @@ calls to other hosts. Use the kit, and `getJson`/`postJson` for your own routes.
 
 ### Building from this repository
 
-`mise run extensions` builds every folder in `ts/src/extensions/` into
-`ts/dist/extensions/`. TypeScript and JSX work: the build points `preact` imports at the
-web UI's own copy (`ts/src/extensions/sdk/preact-shim.ts`). `mise run s` loads that folder,
+`mise run extensions` builds every folder in `src/ts/src/extensions/` into
+`src/ts/dist/extensions/`. TypeScript and JSX work: the build points `preact` imports at the
+web UI's own copy (`src/ts/src/extensions/sdk/preact-shim.ts`). `mise run s` loads that folder,
 so a dev run sees your extension after a Rescan. `mise run package-extensions` writes the
 release zips to `dist/`.

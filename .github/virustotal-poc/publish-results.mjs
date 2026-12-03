@@ -11,7 +11,7 @@ const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'));
 const [windows, mac, pkg] = await Promise.all([
   readJson(windowsPath),
   readJson(macPath),
-  readJson(`${root}/ts/package.json`),
+  readJson(`${root}/src/ts/package.json`),
 ]);
 if (windows.platform !== 'windows-x64' || windows.results.length !== 8 ||
     mac.platform !== 'macos-arm64' || mac.results.length !== 7) {

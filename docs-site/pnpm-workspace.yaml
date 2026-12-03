@@ -54,5 +54,5 @@ overrides:
 # Temporary mitigations for CVE-2026-93687 and CVE-2026-93748.
 # Remove once upstream releases address these issues; see README.md.
 patchedDependencies:
-  braces@3.0.3: ../patches/braces@3.0.3.patch
-  http-cache-semantics@4.3.0: ../patches/http-cache-semantics@4.3.0.patch
+  braces@3.0.3: ../src/patches/braces@3.0.3.patch
+  http-cache-semantics@4.3.0: ../src/patches/http-cache-semantics@4.3.0.patch

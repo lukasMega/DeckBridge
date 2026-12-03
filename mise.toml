@@ -27,8 +27,8 @@ TXIKI_VERSION  = "slim-v26.11.0-1"
 # Local overrides (a pre-built $TJS path, TJS_FROM_SOURCE=1) go in mise.local.toml
 # (gitignored) — see that file's comment.
 TJS             = "{{config_root}}/vendor/txiki.js/build/tjs{% if os() == 'windows' %}.exe{% endif %}"
-DECKBRIDGE_NATIVE_LIB = "{{config_root}}/rust/target/release/{% if os() == 'windows' %}deckbridge_native.dll{% elif os() == 'macos' %}libdeckbridge_native.dylib{% else %}libdeckbridge_native.so{% endif %}"
-DECKBRIDGE_TRAY_BIN        = "{{config_root}}/rust/target/release/deckbridge-tray{% if os() == 'windows' %}.exe{% endif %}"
+DECKBRIDGE_NATIVE_LIB = "{{config_root}}/src/rust/target/release/{% if os() == 'windows' %}deckbridge_native.dll{% elif os() == 'macos' %}libdeckbridge_native.dylib{% else %}libdeckbridge_native.so{% endif %}"
+DECKBRIDGE_TRAY_BIN        = "{{config_root}}/src/rust/target/release/deckbridge-tray{% if os() == 'windows' %}.exe{% endif %}"
 DECKBRIDGE_RAW_DUMP_DIR="{{config_root}}/tmp/mira2el-raw"
 
 [tasks.checkTjs]
@@ -46,53 +46,53 @@ description = "Build and run (default UI: simple-only, no advanced/debug view)"
 quiet = true
 depends = ["build", "extensions"]
 # Dev runs load the extensions just built; enable them under Settings > Extensions.
-env = { DECKBRIDGE_EXTENSIONS_DIR = "{{config_root}}/ts/dist/extensions" }
-run = "$TJS run ts/dist/bundle.js"
+env = { DECKBRIDGE_EXTENSIONS_DIR = "{{config_root}}/src/ts/dist/extensions" }
+run = "$TJS run src/ts/dist/bundle.js"
 
 [tasks.s-advanced]
 alias = ["start-advanced", "run-advanced"]
 description = "Build and run with the advanced/debug view included"
 quiet = true
 depends = ["build-advanced", "extensions"]
-env = { DECKBRIDGE_EXTENSIONS_DIR = "{{config_root}}/ts/dist/extensions" }
-run = "$TJS run ts/dist/bundle.js"
+env = { DECKBRIDGE_EXTENSIONS_DIR = "{{config_root}}/src/ts/dist/extensions" }
+run = "$TJS run src/ts/dist/bundle.js"
 
 [tasks.spike-docks]
 description = "Throwaway: 3 mock docks with distinct identities for the Elgato pairing-limit spike"
 depends = ["build-mock"]
-run = "node scripts/spike-docks.mjs"
+run = "node src/scripts/spike-docks.mjs"
 
 [tasks.mock-akp05]
 description = "Build and run mock AKP05 paired as Stream Deck + at http://127.0.0.1:3000"
 depends = ["build-mock"]
-run = "node scripts/mock-akp05.mjs"
+run = "node src/scripts/mock-akp05.mjs"
 
 [tasks.mock-d200]
 description = "Build and run mock Ulanzi D200, paired (Elgato connected), at http://127.0.0.1:3000"
 depends = ["build-mock"]
-run = "node scripts/mock-d200.mjs"
+run = "node src/scripts/mock-d200.mjs"
 
 [tasks.d]
 description = "Rebuild at debug log level (readable WebUI class names) and run"
 depends = ["extensions"]
-env = { DECKBRIDGE_EXTENSIONS_DIR = "{{config_root}}/ts/dist/extensions" }
-run = "LOG_LEVEL=debug DECKBRIDGE_NO_MANGLE=1 mise run build && $TJS run ts/dist/bundle.js"
+env = { DECKBRIDGE_EXTENSIONS_DIR = "{{config_root}}/src/ts/dist/extensions" }
+run = "LOG_LEVEL=debug DECKBRIDGE_NO_MANGLE=1 mise run build && $TJS run src/ts/dist/bundle.js"
 
 [tasks.extensions]
 description = "Build the extensions in ts/src/extensions/ into ts/dist/extensions/ (not part of the binary)"
 quiet = true
-dir = "ts"
+dir = "src/ts"
 depends = ["ts-install"]
 run = "node scripts/build-extensions.mjs"
 
 [tasks.package-extensions]
 description = "Zip each built extension for a release: dist/deckbridge-ext-<id>-v<version>.zip"
 depends = ["extensions"]
-run = "node scripts/package-extensions.mjs"
+run = "node src/scripts/package-extensions.mjs"
 
 [tasks.gen-splash]
 description = "Regenerate on-connect splash JPEG assets (run once after design changes)"
-dir = "ts"
+dir = "src/ts"
 run = "node scripts/gen-splash.mjs"
 
 [tasks.tjs-setup]
@@ -100,42 +100,42 @@ description = "Acquire the slim txiki.js runtime: prebuilt download by default, 
 quiet = true
 # Downloading by default keeps `mise run build` toolchain-free for contributors.
 # TJS_FROM_SOURCE=1 is needed on macos-x86_64, which has no prebuilt slim asset.
-run = "node scripts/tjs-setup.mjs"
+run = "node src/scripts/tjs-setup.mjs"
 
 [tasks.tjs-build]
 description = "Build slim txiki.js from source (no sqlite3/wasm, stripped); needs cmake + C/C++ toolchain"
-run = "node scripts/tjs-build.mjs"
+run = "node src/scripts/tjs-build.mjs"
 
 [tasks.deckbridge-native]
 description = "Build Rust native cdylib: image transform + HID enumeration (JPEG_FORK=1 = vendored optimized-Huffman jpeg-encoder fork, ~20% smaller files)"
 quiet = true
-dir = "rust/deckbridge-native"
+dir = "src/rust/deckbridge-native"
 run = "node ../../scripts/build-deckbridge-native.mjs"
 
 [tasks.tray-rs]
 description = "Build Rust system tray binary"
 quiet = true
-dir = "{{config_root}}/rust/deckbridge-tray"
+dir = "{{config_root}}/src/rust/deckbridge-tray"
 depends = ["deckbridge-native"]
 run = "cargo build -q --release"
 
 [tasks.ts-install]
 description = "Install TypeScript/esbuild dev dependencies"
 quiet = true
-dir = "ts"
+dir = "src/ts"
 run = "pnpm install --silent"
 
 [tasks.ts]
 description = "Bundle TypeScript with esbuild (simple-only UI: excludes the advanced view + its CSS)"
 quiet = true
-dir = "ts"
+dir = "src/ts"
 depends = ["ts-install", "deckbridge-native"]
 run = "node ../scripts/quiet.mjs --fail-only -- node build.mjs"
 
 [tasks.ts-mock]
 description = "Bundle TypeScript with mock driver and simulation routes"
 quiet = true
-dir = "ts"
+dir = "src/ts"
 depends = ["ts-install", "deckbridge-native"]
 run = "DECKBRIDGE_BUILD_MOCK=1 node ../scripts/quiet.mjs --fail-only -- node build.mjs"
 
@@ -152,20 +152,20 @@ depends = ["tjs-setup", "deckbridge-native", "tray-rs", "ts-mock"]
 [tasks.compile]
 description = "Compile to standalone binary (simple-only UI — this is what release.yml ships)"
 depends = ["build"]
-run = "node scripts/compile.mjs"
+run = "node src/scripts/compile.mjs"
 
 [tasks.icons]
 description = "Regenerate app + tray icons from the BridgeMark vector (needs rsvg-convert; commit the result)"
-run = "node scripts/gen-icons.mjs"
+run = "node src/scripts/gen-icons.mjs"
 
 [tasks.sync-version]
 description = "Stamp ts/package.json's version into Cargo.toml/tauri.conf.json (CI-only, don't commit the result)"
-run = "node scripts/sync-version.mjs"
+run = "node src/scripts/sync-version.mjs"
 
 [tasks.ts-advanced]
 description = "Bundle TypeScript with the advanced/debug view included (opt-in, not shipped)"
 quiet = true
-dir = "ts"
+dir = "src/ts"
 depends = ["ts-install", "deckbridge-native"]
 run = "node build.mjs --advanced"
 
@@ -177,36 +177,36 @@ depends = ["tjs-setup", "deckbridge-native", "tray-rs", "ts-advanced"]
 [tasks.compile-advanced]
 description = "Compile the advanced-view standalone binary → deckbridge-advanced"
 depends = ["build-advanced"]
-run = "$TJS compile ts/dist/bundle.js deckbridge-advanced"
+run = "$TJS compile src/ts/dist/bundle.js deckbridge-advanced"
 
 [tasks.package]
 description = "Package compiled binary into a distributable zip (usage: mise run package -- v1.2.3)"
 depends = ["compile"]
-run = "node scripts/package.mjs ${1:-dev}"
+run = "node src/scripts/package.mjs ${1:-dev}"
 
 [tasks.package-advanced]
 description = "Package the advanced-view binary into a distributable zip (usage: mise run package-advanced -- v1.2.3)"
 depends = ["compile-advanced"]
-run = "SRC_BIN=deckbridge-advanced node scripts/package.mjs ${1:-dev}"
+run = "SRC_BIN=deckbridge-advanced node src/scripts/package.mjs ${1:-dev}"
 
 [tasks.lint]
 description = "Lint with oxlint + eslint (silent unless findings)"
 quiet = true
 depends = ["ts-install"]
 run = """
-node scripts/quiet.mjs -- ./ts/node_modules/.bin/oxlint ts
-node scripts/quiet.mjs --ok=lint -- ./ts/node_modules/.bin/eslint ts
+node src/scripts/quiet.mjs -- ./src/ts/node_modules/.bin/oxlint src/ts
+node src/scripts/quiet.mjs --ok=lint -- ./src/ts/node_modules/.bin/eslint src/ts
 """
 
 [tasks.tauri-build]
 description = "Build Windows NSIS installer via Tauri (compile + stage sidecars + pinned npm CLI)"
 depends = ["compile", "tauri-install"]
-run = "node scripts/tauri-build.mjs"
+run = "node src/scripts/tauri-build.mjs"
 
 [tasks.tauri-install]
 description = "Install pinned prebuilt Tauri CLI"
 quiet = true
-dir = "src-tauri"
+dir = "src/src-tauri"
 run = "pnpm install --frozen-lockfile --silent"
 
 [tasks.tauri-build-macos]
@@ -228,18 +228,18 @@ depends = ["compile", "tauri-install"]
 # AppleScript window-styling pass, which needs a GUI/Automation grant.
 run = """
 TRIPLE="$(uname -m | sed 's/x86_64/x86_64/;s/arm64/aarch64/')-apple-darwin"
-mkdir -p src-tauri/binaries
-cp deckbridge                                  "src-tauri/binaries/deckbridge-${TRIPLE}"
-cp rust/target/release/deckbridge-tray                "src-tauri/binaries/deckbridge-tray-${TRIPLE}"
-chmod +x "src-tauri/binaries/deckbridge-${TRIPLE}" "src-tauri/binaries/deckbridge-tray-${TRIPLE}"
-codesign --force --sign - --timestamp=none "src-tauri/binaries/deckbridge-tray-${TRIPLE}"
-cd src-tauri && CI=true pnpm tauri build --bundles app,dmg
+mkdir -p src/src-tauri/binaries
+cp deckbridge                                  "src/src-tauri/binaries/deckbridge-${TRIPLE}"
+cp src/rust/target/release/deckbridge-tray                "src/src-tauri/binaries/deckbridge-tray-${TRIPLE}"
+chmod +x "src/src-tauri/binaries/deckbridge-${TRIPLE}" "src/src-tauri/binaries/deckbridge-tray-${TRIPLE}"
+codesign --force --sign - --timestamp=none "src/src-tauri/binaries/deckbridge-tray-${TRIPLE}"
+cd src/src-tauri && CI=true pnpm tauri build --bundles app,dmg
 open target/release/bundle/macos
 """
 
 [tasks.tauri-check]
 description = "Cargo check the Tauri crate (cross-platform; auto-creates empty host-triple sidecar stubs so externalBin validates)"
-dir = "src-tauri"
+dir = "src/src-tauri"
 run = "node ../scripts/tauri-check-stubs.mjs && cargo check"
 
 # fmt-check (member crates only — the vendored jpeg-encoder fork is excluded),
@@ -255,7 +255,7 @@ run = "node ../scripts/tauri-check-stubs.mjs && cargo check"
 [tasks.rust-lint]
 description = "Rust fmt-check + clippy + tests"
 quiet = true
-dir = "rust"
+dir = "src/rust"
 run = """
 Q="node ../scripts/quiet.mjs --fail-only --"
 $Q cargo fmt --check -p deckbridge-native -p deckbridge-tray
@@ -270,7 +270,7 @@ echo '✔ rust-lint'
 description = "Format with oxfmt (single quotes)"
 quiet = true
 depends = ["ts-install"]
-run = "node scripts/quiet.mjs --ok=format -- ./ts/node_modules/.bin/oxfmt ts/src ts/test docs-site/src docs-site/scripts e2e/fixtures e2e/helpers e2e/scripts e2e/tests e2e/playwright.config.ts e2e/global-setup.ts e2e/global-teardown.ts"
+run = "node src/scripts/quiet.mjs --ok=format -- ./src/ts/node_modules/.bin/oxfmt src/ts/src src/ts/test docs-site/src docs-site/scripts src/e2e/fixtures src/e2e/helpers src/e2e/scripts src/e2e/tests src/e2e/playwright.config.ts src/e2e/global-setup.ts src/e2e/global-teardown.ts"
 
 [tasks.check]
 description = "Typecheck + lint + format check"
@@ -281,43 +281,43 @@ run = "echo '✔ check'"
 [tasks.types]
 description = "Type-check TypeScript (no emit)"
 quiet = true
-dir = "ts"
+dir = "src/ts"
 depends = ["ts-install"]
 run = "node ../scripts/quiet.mjs --ok=types -- pnpm exec tsgo --noEmit"
 
 [tasks.knip]
 description = "Find unused files, exports, types, and dependencies (knip)"
 quiet = true
-dir = "ts"
+dir = "src/ts"
 depends = ["ts-install"]
 run = "node ../scripts/quiet.mjs --ok=knip -- pnpm exec knip"
 
 [tasks.loc]
 description = "Top 10 largest .ts/.tsx files under ts/src by line count (excl. node_modules/dist/test, .d.ts)"
-dir = "ts"
+dir = "src/ts"
 run = "node scripts/loc.mjs"
 
 [tasks.check-loc]
 description = "Fail (exit 1) if any .ts/.tsx file under ts/src exceeds 500 lines (test/ excluded)"
 quiet = true
-dir = "ts"
+dir = "src/ts"
 run = "node scripts/check-loc.mjs && echo '✔ check-loc'"
 
 [tasks.size-report]
 description = "Minified/gzip size per bundle, shipped CSS, web/client LOC, worker leak detector, binary minus runtime (no native build needed; `-- --json` for JSON)"
 depends = ["ts-install"]
-run = "node scripts/size-report.mjs"
+run = "node src/scripts/size-report.mjs"
 
 [tasks.check-size]
 description = "Fail (exit 1) if ui.js, deck.js, the shipped CSS or any worker exceeds its minified size budget (scripts/check-size.mjs)"
 quiet = true
 depends = ["ts-install"]
-run = "node scripts/check-size.mjs && echo '✔ check-size'"
+run = "node src/scripts/check-size.mjs && echo '✔ check-size'"
 
 [tasks.devices-generate]
 description = "Regenerate device docs, device SVGs and the Linux udev rules from DEVICE_MODELS"
 alias = ["docs-devices"]
-dir = "ts"
+dir = "src/ts"
 depends = ["ts-install"]
 run = "node scripts/gen-device-docs.mjs && node scripts/gen-device-svgs.mjs && node scripts/gen-udev-rules.mjs"
 
@@ -325,13 +325,13 @@ run = "node scripts/gen-device-docs.mjs && node scripts/gen-device-svgs.mjs && n
 description = "Fail if the generated device docs, device SVGs or udev rules are stale vs DEVICE_MODELS"
 alias = ["docs-devices-check"]
 quiet = true
-dir = "ts"
+dir = "src/ts"
 depends = ["ts-install"]
 run = "node ../scripts/quiet.mjs --fail-only --ok=docs-devices -- node scripts/gen-device-docs.mjs --check && node ../scripts/quiet.mjs --fail-only --ok=device-svgs -- node scripts/gen-device-svgs.mjs --check && node ../scripts/quiet.mjs --fail-only --ok=udev-rules -- node scripts/gen-udev-rules.mjs --check"
 
 [tasks.device-new]
 description = "Scaffold a known-family device: model file + notes stub, prints the registry lines (see docs/adding-a-device.md)"
-dir = "ts"
+dir = "src/ts"
 depends = ["ts-install"]
 run = "node scripts/device-new.mjs"
 
@@ -348,7 +348,7 @@ quiet = true
 # e2e-browser is e2e-app + e2e-docs. e2e-docs carries `wait_for = ["docs-check"]`, so in
 # this run it starts only once docs-check has produced docs-site/build/.
 depends = ["format", "ci-checks", "rust-lint", "docs-check", "e2e-types", "e2e-browser", "compile"]
-dir = "ts"
+dir = "src/ts"
 run = "echo '✔ beforeCommit'"
 # 300s, not 150s: e2e-docs can't start until docs-check's Docusaurus build finishes.
 timeout = "360s"
@@ -356,7 +356,7 @@ timeout = "360s"
 [tasks.smoke]
 description = "Build and run USB HID smoke test (requires Mirabox device connected)"
 depends = ["tjs-setup", "deckbridge-native"]
-dir = "ts"
+dir = "src/ts"
 run = """
   node build.mjs --smoke
   DECKBRIDGE_NATIVE_LIB=$DECKBRIDGE_NATIVE_LIB $TJS run dist/mirabox-smoke.js
@@ -365,7 +365,7 @@ run = """
 [tasks.k1pro-probe]
 description = "K1 Pro JPEG size-threshold probe - same pixels, COM-padded sizes (requires K1 Pro; Input Monitoring). Usage: mise run k1pro-probe [-- /path/to/jpeg-dir]"
 depends = ["tjs-setup", "deckbridge-native"]
-dir = "ts"
+dir = "src/ts"
 run = """
   node build.mjs --probe k1pro-probe
   DECKBRIDGE_NATIVE_LIB=$DECKBRIDGE_NATIVE_LIB $TJS run dist/k1pro-probe.js ${1:-}
@@ -374,7 +374,7 @@ run = """
 [tasks.d6-capture]
 description = "Fifine D6 hardware capture: report descriptor + brightness sweep + JPEG size ladder (requires a D6; Input Monitoring). Usage: mise run d6-capture [-- s1,s3]"
 depends = ["tjs-setup", "deckbridge-native"]
-dir = "ts"
+dir = "src/ts"
 run = """
   node build.mjs --probe d6-capture
   DECKBRIDGE_NATIVE_LIB=$DECKBRIDGE_NATIVE_LIB $TJS run dist/d6-capture.js ${1:-}
@@ -383,7 +383,7 @@ run = """
 [tasks.akp05-capture]
 description = "Ajazz AKP05/AKP05E raw input trace: encoder + touch-strip report codes (requires the device; Input Monitoring)"
 depends = ["tjs-setup", "deckbridge-native"]
-dir = "ts"
+dir = "src/ts"
 run = """
   node build.mjs --probe akp05-capture
   DECKBRIDGE_NATIVE_LIB=$DECKBRIDGE_NATIVE_LIB $TJS run dist/akp05-capture.js
@@ -392,7 +392,7 @@ run = """
 [tasks.device-capture]
 description = "Write a packet-fixture skeleton for a connected device (enumeration only, never opens or writes). Usage: mise run device-capture -- --model <id> [--out <dir>]; exits non-zero with no hardware"
 depends = ["tjs-setup", "deckbridge-native"]
-dir = "ts"
+dir = "src/ts"
 run = """
   node build.mjs --probe device-capture
   DECKBRIDGE_NATIVE_LIB=$DECKBRIDGE_NATIVE_LIB $TJS run dist/device-capture.js "$@"
@@ -401,7 +401,7 @@ run = """
 [tasks.akp05-strip-probe]
 description = "Ajazz AKP05/AKP05E touch-strip output: JPEG size ladder (byte cap), slot origins and size, feature report 0x01 key check; answer in the browser page it opens on 127.0.0.1:3077 (requires the device; stop DeckBridge first)"
 depends = ["tjs-setup", "deckbridge-native"]
-dir = "ts"
+dir = "src/ts"
 run = """
   node build.mjs --probe akp05-strip-probe
   DECKBRIDGE_NATIVE_LIB=$DECKBRIDGE_NATIVE_LIB $TJS run dist/akp05-strip-probe.js
@@ -410,7 +410,7 @@ run = """
 [tasks.akp05-strip-guided-probe]
 description = "Guided AKP05 strip probe: answer yes/no or numbers in terminal. Stop DeckBridge first. Optional: --dry-run"
 depends = ["tjs-setup", "deckbridge-native"]
-dir = "ts"
+dir = "src/ts"
 run = """
   node build.mjs --probe akp05-strip-guided-probe
   DECKBRIDGE_NATIVE_LIB=$DECKBRIDGE_NATIVE_LIB $TJS run dist/akp05-strip-guided-probe.js ${1:-}
@@ -419,7 +419,7 @@ run = """
 [tasks.akp05-gif-probe]
 description = "Ajazz AKP05/AKP05E animated-GIF probe: raw GIF via CRT BAT on keys/strip slot, keepalive survival, then the host-side JPEG-loop fallback with measured frames/s. A real LCD key advances. Stop DeckBridge first (requires the device; Input Monitoring). Usage: mise run akp05-gif-probe [-- --list | --from <n> | --dir <gifs>]"
 depends = ["tjs-setup", "deckbridge-native"]
-dir = "ts"
+dir = "src/ts"
 run = """
   node build.mjs --probe akp05-gif-probe
   DECKBRIDGE_NATIVE_LIB=$DECKBRIDGE_NATIVE_LIB $TJS run dist/akp05-gif-probe.js "$@"
@@ -428,7 +428,7 @@ run = """
 [tasks.d200-wide-probe]
 description = "Ulanzi D200 wide info-window probe (plan 2026-11-18, P1-P8): firmware modes, mode-2 image size/format, stats, 12H/24H, mode-change opcodes. A real key advances; the wide window only logs. Stop DeckBridge first (requires a D200; Input Monitoring). Usage: mise run d200-wide-probe [-- --list | --dump <dir> | --from <n>]"
 depends = ["tjs-setup", "deckbridge-native"]
-dir = "ts"
+dir = "src/ts"
 run = """
   node build.mjs --probe d200-wide-probe
   DECKBRIDGE_NATIVE_LIB=$DECKBRIDGE_NATIVE_LIB $TJS run dist/d200-wide-probe.js "$@"
@@ -437,7 +437,7 @@ run = """
 [tasks.d200-gif-probe]
 description = "Ulanzi D200 animated-GIF probe: static/animated/looping GIFs, .png-named GIF, frame timing, 13 keys at once, partial update, info window. A real key advances. Stop DeckBridge first (requires a D200; Input Monitoring). Usage: mise run d200-gif-probe [-- --list | --dump <dir> | --from <n> | --dir <gifs>]"
 depends = ["tjs-setup", "deckbridge-native"]
-dir = "ts"
+dir = "src/ts"
 run = """
   node build.mjs --probe d200-gif-probe
   DECKBRIDGE_NATIVE_LIB=$DECKBRIDGE_NATIVE_LIB $TJS run dist/d200-gif-probe.js "$@"
@@ -446,7 +446,7 @@ run = """
 [tasks.d200-flush-soak]
 description = "Ulanzi D200 V6 soak at the flush-rate floor: 1 Hz clock key, 50 ms busy key, page switch every 5 s; logs flush rate and failed hid_writes. Stop DeckBridge first (requires a D200). Usage: mise run d200-flush-soak [-- --minutes <n>]"
 depends = ["tjs-setup", "deckbridge-native"]
-dir = "ts"
+dir = "src/ts"
 run = """
   node build.mjs --probe d200-flush-soak
   DECKBRIDGE_NATIVE_LIB=$DECKBRIDGE_NATIVE_LIB $TJS run dist/d200-flush-soak.js "$@"
@@ -455,7 +455,7 @@ run = """
 [tasks.e2e]
 description = "Black-box smoke test of a packaged release zip (usage: mise run e2e -- dist/foo.zip)"
 quiet = true
-run = "./scripts/e2e-smoke.sh ${1:-}"
+run = "./src/scripts/e2e-smoke.sh ${1:-}"
 timeout = "30s"
 
 # Playwright + Lightpanda browser e2e (e2e/)
@@ -464,7 +464,7 @@ timeout = "30s"
 [tasks.e2e-install]
 description = "Install the Playwright e2e suite's dependencies"
 quiet = true
-dir = "e2e"
+dir = "src/e2e"
 # The bundled Chromium is never launched (Lightpanda is the runtime; the E2E_BROWSER=chromium
 # triage path uses $CHROME_BIN / a system install), so skip the ~150 MB download.
 env = { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1" }
@@ -473,7 +473,7 @@ run = "pnpm install --silent"
 [tasks.e2e-app]
 description = "Browser e2e: the DeckBridge Web UI in mock mode"
 quiet = true
-dir = "e2e"
+dir = "src/e2e"
 depends = ["build-mock", "e2e-install"]
 run = "pnpm --silent run test:app"
 timeout = "180s"
@@ -481,7 +481,7 @@ timeout = "180s"
 [tasks.e2e-docs]
 description = "Browser e2e: the built Docusaurus site (run `mise run docs-build` first)"
 quiet = true
-dir = "e2e"
+dir = "src/e2e"
 depends = ["e2e-install"]
 # wait_for, not `depends`: standalone this task must fail in seconds with "run mise run
 # docs-build first" instead of silently triggering a multi-minute Docusaurus build. Within
@@ -499,7 +499,7 @@ depends = ["e2e-app", "e2e-docs"]
 [tasks.e2e-types]
 description = "Type-check the e2e suite"
 quiet = true
-dir = "e2e"
+dir = "src/e2e"
 depends = ["e2e-install"]
 run = "node ../scripts/quiet.mjs --ok=e2e-types -- pnpm --silent run types"
 
@@ -511,7 +511,7 @@ depends = ["ts-install", "tjs-setup", "deckbridge-native"]
 # and test bundles must not overwrite dist files while compilation is running.
 wait_for = ["lint", "compile", "docs-check", "e2e-browser", "test-client"]
 env = { DECKBRIDGE_BUILD_MOCK = "1" }
-run = "node scripts/run-tests.mjs"
+run = "node src/scripts/run-tests.mjs"
 timeout = "240s"
 
 [tasks.test-relay-node]
@@ -520,20 +520,20 @@ quiet = true
 depends = ["ts-install"]
 # Same port bases as the tjs run: never in parallel with it.
 wait_for = ["test"]
-run = "node scripts/run-tests.mjs --node"
+run = "node src/scripts/run-tests.mjs --node"
 timeout = "120s"
 
 [tasks.build-relay-node]
 description = "Build the Node.js relay -> ts/dist/deckbridge-relay.mjs"
 quiet = true
-dir = "ts"
+dir = "src/ts"
 depends = ["ts-install"]
 run = "node ../scripts/quiet.mjs --fail-only -- node build.mjs --relay-node"
 
 [tasks.test-client]
 description = "Run Preact browser regression tests"
 quiet = true
-dir = "ts"
+dir = "src/ts"
 depends = ["ts-install"]
 run = "node ../scripts/quiet.mjs --fail-only --ok=test-client -- pnpm --silent run test:client"
 # The script's own browser budget is 90s; keep this clear of it so a browser timeout
@@ -543,7 +543,7 @@ timeout = "150s"
 [tasks.test-security]
 description = "Check dependency security regressions"
 quiet = true
-dir = "ts"
+dir = "src/ts"
 depends = ["ts-install"]
 run = "node ../scripts/quiet.mjs --fail-only --ok=test-security -- pnpm --silent run test:security"
 
@@ -555,7 +555,7 @@ run = "pnpm install"
 
 [tasks.demo-build]
 description = "Build the in-browser docs demo"
-dir = "ts"
+dir = "src/ts"
 depends = ["ts-install"]
 run = "node scripts/build-demo.mjs"
 
@@ -570,21 +570,21 @@ run = "pnpm exec docusaurus start --port 3001 --host 0.0.0.0"
 
 [tasks.docs-screenshots]
 description = "Refresh docs Web UI screenshots in light and dark themes"
-dir = "e2e"
+dir = "src/e2e"
 depends = ["build-mock", "e2e-install"]
 run = "pnpm run screenshots:docs"
 timeout = "120s"
 
 [tasks.banner]
 description = "Regenerate the social banner (docs-site/static/img/social-banner.png) with a fresh WebUI capture; key icons from a running DeckBridge (`-- --icons-from=<url>`, default :3000), else built-in ones"
-dir = "e2e"
+dir = "src/e2e"
 depends = ["build-mock", "e2e-install"]
 run = "node scripts/banner.ts"
 timeout = "120s"
 
 [tasks.ui-screens]
 description = "Visual baseline of the WebUI + browser deck in real Chrome (mock mode): `-- --baseline` captures, no flag captures and pixel-compares (e2e/scripts/ui-screens.mjs)"
-dir = "e2e"
+dir = "src/e2e"
 depends = ["build-mock", "e2e-install"]
 run = "node scripts/ui-screens.mjs"
 timeout = "900s"
@@ -594,7 +594,7 @@ description = "docs-site: typecheck + tests (build/links/content/output)"
 quiet = true
 dir = "docs-site"
 depends = ["docs-install", "demo-build"]
-run = "node ../scripts/quiet.mjs --fail-only --ok=docs-check -- pnpm run beforeCommit"
+run = "node ../src/scripts/quiet.mjs --fail-only --ok=docs-check -- pnpm run beforeCommit"
 
 [tasks.docs-build]
 description = "Build Docusaurus static HTML (docs-site/build/)"
@@ -609,7 +609,7 @@ run = "node scripts/serve.mjs --port 3000"
 
 [tasks.coverage]
 description = "Run the tjs test suite with Istanbul instrumentation and emit a merged coverage report (text/html/lcov)"
-dir = "ts"
+dir = "src/ts"
 depends = ["deckbridge-native"]
 env = { DECKBRIDGE_BUILD_MOCK = "1" }
 run = """

@@ -35,18 +35,18 @@ mise run device-new -- --from <template> --id <new-id> --name "<Name>" \
   --vendor <slug> --vid 0x.... --pid 0x....[,0x....] [--dry-run]
 ```
 
-It writes `ts/src/devices/<vendor>/<id>.ts` and a `device-notes.json` stub, then prints two
+It writes `src/ts/src/devices/<vendor>/<id>.ts` and a `device-notes.json` stub, then prints two
 lines for `registry.ts`. It refuses an id or VID/PID the registry already owns. Batching
 and CORA emulations stay off until measured on hardware.
 
 ## 3. Register
 
-Paste the printed import and array entry into `ts/src/devices/registry.ts`, at the end
+Paste the printed import and array entry into `src/ts/src/devices/registry.ts`, at the end
 of `DEVICE_MODELS` (array order is primary-device priority).
 
 ## 4. Fill in the notes
 
-Edit the stub in `ts/src/devices/device-notes.json`: summary, quirks, sources. A summary
+Edit the stub in `src/ts/src/devices/device-notes.json`: summary, quirks, sources. A summary
 still starting with `TODO` fails the generators. Record each PID you tested under
 `variants` — copy the shape of the `mk2` entry; unknown firmware stays `null`.
 
@@ -80,10 +80,10 @@ owner's answers and the override JSON the wizard saved.
 mise run device-capture -- --model <id>
 ```
 
-Writes an empty packet-fixture skeleton for the connected deck (`ts/test/fixtures/packets/<id>/`).
+Writes an empty packet-fixture skeleton for the connected deck (`src/ts/test/fixtures/packets/<id>/`).
 It only enumerates: it never opens or writes to the device, and exits non-zero with no
 hardware. Steps are still added by hand from the model-specific probes (`d6-capture`,
-`akp05-capture`); `ts/test/packet-replay.test.ts` then replays them through the real driver.
+`akp05-capture`); `src/ts/test/packet-replay.test.ts` then replays them through the real driver.
 
 ## 8. Check and open a PR
 
@@ -91,7 +91,7 @@ hardware. Steps are still added by hand from the model-specific probes (`d6-capt
 mise run beforeCommit
 ```
 
-Update `e2e/helpers/devices.ts` if the deck needs a browser-matrix row.
+Update `src/e2e/helpers/devices.ts` if the deck needs a browser-matrix row.
 
 ## Checklist
 

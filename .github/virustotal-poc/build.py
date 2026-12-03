@@ -27,13 +27,13 @@ PROD = ROOT.parent.parent
 
 def check_versions():
     prod_mise = tomllib.loads((PROD / "mise.toml").read_text())
-    prod_pkg = json.loads((PROD / "src-tauri/package.json").read_text())
+    prod_pkg = json.loads((PROD / "src/src-tauri/package.json").read_text())
     sample_pkg = json.loads((ROOT / "tauri/package.json").read_text())
     if prod_pkg["devDependencies"] != sample_pkg["devDependencies"]:
         raise RuntimeError("PoC Tauri CLI differs from production")
-    if (PROD / "src-tauri/pnpm-lock.yaml").read_bytes() != (ROOT / "tauri/pnpm-lock.yaml").read_bytes():
+    if (PROD / "src/src-tauri/pnpm-lock.yaml").read_bytes() != (ROOT / "tauri/pnpm-lock.yaml").read_bytes():
         raise RuntimeError("PoC pnpm lockfile differs from production")
-    prod_lock = tomllib.loads((PROD / "src-tauri/Cargo.lock").read_text())
+    prod_lock = tomllib.loads((PROD / "src/src-tauri/Cargo.lock").read_text())
     sample_lock = tomllib.loads((ROOT / "tauri/src-tauri/Cargo.lock").read_text())
     for name in ("tauri", "tauri-build"):
         prod_version = next(item["version"] for item in prod_lock["package"] if item["name"] == name)

@@ -87,7 +87,7 @@ The key font covers ASCII, Latin-1 and `…`. Common typography is folded (curly
 
 ## Examples
 
-- `examples/push/push.sh` — curl.
-- `examples/push/home-assistant.yaml` — a `rest_command` and an automation.
-- `examples/push/obs-rec-timer.py` — an OBS Python script (untested in OBS).
+- `src/contrib/push/push.sh` — curl.
+- `src/contrib/push/home-assistant.yaml` — a `rest_command` and an automation.
+- `src/contrib/push/obs-rec-timer.py` — an OBS Python script (untested in OBS).
 - Bitfocus Companion: use its generic HTTP request action with a custom `Authorization` header and a JSON body (not tested).

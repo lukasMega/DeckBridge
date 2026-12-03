@@ -18,7 +18,7 @@ Run DeckBridge unattended on a headless **Raspberry Pi (64-bit OS)** or **DietPi
 
 ## 1. Install
 
-Copy the `deckbridge` binary and the `../scripts/packaging/linux/` files onto the Pi (or build from source there — see [Getting Started](./getting-started.mdx#option-b--build-from-source)). Then run the installer as root from `../scripts/packaging/linux/`:
+Copy the `deckbridge` binary and the `../src/scripts/packaging/linux/` files onto the Pi (or build from source there — see [Getting Started](./getting-started.mdx#option-b--build-from-source)). Then run the installer as root from `../src/scripts/packaging/linux/`:
 
 ```bash
 cd packaging/linux
@@ -48,7 +48,7 @@ It gives access to every VID/PID in the device registry (AKP05/AKP05E included).
 <details>
 <summary>How the rule is made</summary>
 
-`ts/scripts/gen-udev-rules.mjs` generates the file (`mise run devices-generate`), so new models get an entry automatically. Each device gets two grants: `TAG+="uaccess"` (systemd-logind ACLs, most systems) and a fallback `MODE="0660", GROUP="plugdev"` for minimal images without logind.
+`src/ts/scripts/gen-udev-rules.mjs` generates the file (`mise run devices-generate`), so new models get an entry automatically. Each device gets two grants: `TAG+="uaccess"` (systemd-logind ACLs, most systems) and a fallback `MODE="0660", GROUP="plugdev"` for minimal images without logind.
 
 </details>
 
@@ -107,4 +107,4 @@ Then run `sudo systemctl daemon-reload && sudo systemctl restart deckbridge` and
 
 - [Getting Started](./getting-started.mdx) — general install/build steps
 - [Features & Use Cases](./features.md#permissions) — permissions and ports on every platform
-- `../scripts/packaging/linux/` in the repo — the udev rule, systemd unit, and install script
+- `../src/scripts/packaging/linux/` in the repo — the udev rule, systemd unit, and install script

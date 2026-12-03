@@ -199,7 +199,7 @@ LAN**. Only run plugin files you wrote or trust.
 ## Examples
 
 Ready-to-use example plugins live in
-[`examples/plugins/`](https://github.com/lukasMega/DeckBridge/tree/main/deckbridge/examples/plugins)
+[`src/contrib/plugins/`](https://github.com/lukasMega/DeckBridge/tree/main/src/contrib/plugins)
 in the repository:
 
 - **`hello.js`** — the smallest possible plugin: shows `ctx.param` (or `"hi"`) plus a tick

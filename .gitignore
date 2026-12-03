@@ -2,37 +2,37 @@
 mise.local.toml
 
 # Node.js
-ts/node_modules/
+src/ts/node_modules/
 docs-site/node_modules/
-e2e/node_modules/
+src/e2e/node_modules/
 video/node_modules/
-src-tauri/node_modules/
+src/src-tauri/node_modules/
 .pnpm-store/
 video/
 
 # Build outputs
-ts/dist/
-ts/coverage/
+src/ts/dist/
+src/ts/coverage/
 # Cargo workspace target (all member crates share one target dir)
-rust/target/
+src/rust/target/
 # Per-member lockfiles are inert: cargo resolves member crates against the
 # workspace root rust/Cargo.lock. Stale copies were still scanned by Dependabot
 # and raised alerts for versions the build never uses — keep them untracked.
-rust/deckbridge-native/Cargo.lock
-rust/deckbridge-tray/Cargo.lock
+src/rust/deckbridge-native/Cargo.lock
+src/rust/deckbridge-tray/Cargo.lock
 # Vendored fork is a non-member crate with its own target dir
-rust/jpeg-encoder/target/
-src-tauri/target/
+src/rust/jpeg-encoder/target/
+src/src-tauri/target/
 
 # Compiled binary
 deckbridge
 deckbridge-advanced
 
 # Tauri sidecar binaries (placed by CI or mise run bundle)
-src-tauri/binaries/deckbridge-*
-src-tauri/binaries/deckbridge-tray-*
-src-tauri/binaries/mira-tray-*
-src-tauri/binaries/mira2el-tjs-*
+src/src-tauri/binaries/deckbridge-*
+src/src-tauri/binaries/deckbridge-tray-*
+src/src-tauri/binaries/mira-tray-*
+src/src-tauri/binaries/mira2el-tjs-*
 
 # txiki.js runtime (downloaded/built by mise run tjs-setup)
 vendor/
@@ -48,8 +48,8 @@ docs-site/build/
 docs-site/.docusaurus/
 
 # Playwright e2e run artifacts
-e2e/test-results/
-e2e/playwright-report/
+src/e2e/test-results/
+src/e2e/playwright-report/
 
 # macOS
 .DS_Store
@@ -78,6 +78,6 @@ CLAUDE.md
 
 # Device reference photos (copyrighted vendor/eshop imagery — reference only, never committed)
 .cache/
-/ts/src/dev/akp05-strip-guided-probe.ts
-/ts/src/dev/akp05-strip-probe.html
-/ts/src/dev/akp05-strip-probe.ts
+/src/ts/src/dev/akp05-strip-guided-probe.ts
+/src/ts/src/dev/akp05-strip-probe.html
+/src/ts/src/dev/akp05-strip-probe.ts

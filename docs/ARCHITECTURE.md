@@ -42,7 +42,7 @@ useful when changing the runtime itself:
 mise run tjs-build     # or TJS_FROM_SOURCE=1 mise run build
 ```
 
-[`../scripts/tjs-build.mjs`](../scripts/tjs-build.mjs) clones the fork at `$TXIKI_VERSION` and
+[`../src/scripts/tjs-build.mjs`](../src/scripts/tjs-build.mjs) clones the fork at `$TXIKI_VERSION` and
 runs its `scripts/build-dist.mjs --profile ffi`, the same driver that produces the published
 assets.
 
@@ -113,7 +113,7 @@ extensions; see *Supporting workers*), for **five** thread contexts in total:
   hands over raw CORA bytes via `WorkerHidDriver.renderCoraImage()`, so neither the transform
   nor a large upload stalls the ACK loop. One generic worker (`hid-worker.ts`, proxied by
   `WorkerHidDriver`) serves every device; `USB_DRIVERS`
-  ([usb-drivers.ts](../ts/src/devices/usb-drivers.ts)) picks by `model.protocol`:
+  ([usb-drivers.ts](../src/ts/src/devices/usb-drivers.ts)) picks by `model.protocol`:
   `ElgatoHidDriver` (MK.2, Mini), `MiraboxDriver` (293/293S/K1 Pro), `Akp05Driver`
   (AKP05 family), or `UlanziDriver` (Ulanzi D200, page protocol).
 
@@ -130,29 +130,29 @@ admission credits. See [Threading and ordering](image-flow.md#threading--orderin
 
 Three lighter worker types sit outside the CORA/image hot path:
 
-- **HID scan worker** ([hid-scan-worker.ts](../ts/src/worker/hid-scan-worker.ts), proxied by
-  `HidScanWorkerHost` in [hid-scan-worker-host.ts](../ts/src/worker/hid-scan-worker-host.ts),
-  messages in [hid-scan-worker-protocol.ts](../ts/src/worker/hid-scan-worker-protocol.ts)) —
+- **HID scan worker** ([hid-scan-worker.ts](../src/ts/src/worker/hid-scan-worker.ts), proxied by
+  `HidScanWorkerHost` in [hid-scan-worker-host.ts](../src/ts/src/worker/hid-scan-worker-host.ts),
+  messages in [hid-scan-worker-protocol.ts](../src/ts/src/worker/hid-scan-worker-protocol.ts)) —
   owns HID **enumeration**. `hid_enumerate` can block for seconds on Windows and on a wedged
   macOS HID interface, so it never runs on the main thread. One worker for the process
   lifetime; the host coalesces concurrent callers onto one native scan, so a fixed probe timer
   cannot queue duplicate scans behind a blocked interface. It builds its VID/PID match list
   from `DEVICE_MODELS` and calls `scanSupportedHidDevicesTimed()`
-  ([ffi/hid-discovery.ts](../ts/src/ffi/hid-discovery.ts)), returning the device list and the
+  ([ffi/hid-discovery.ts](../src/ts/src/ffi/hid-discovery.ts)), returning the device list and the
   elapsed time that feeds the adaptive probe backoff below. A `reset` message triggers
   `resetHidDiscovery()`, which **must** run on this thread: a new `IOHIDManager` binds to the
   run loop of whichever thread called `hid_init`.
-- **Plugin worker** ([plugin-worker.ts](../ts/src/plugin/plugin-worker.ts), proxied by
-  [plugin-host.ts](../ts/src/plugin/plugin-host.ts)) — runs plugin-widget code for side keys,
+- **Plugin worker** ([plugin-worker.ts](../src/ts/src/plugin/plugin-worker.ts), proxied by
+  [plugin-host.ts](../src/ts/src/plugin/plugin-host.ts)) — runs plugin-widget code for side keys,
   lazily spawned. A crash/CPU isolation boundary, **not** a capability sandbox; the host pings
   it every `HEARTBEAT_MS` (2 s) and kills/restarts a wedged worker, giving up after
   `MAX_CONSECUTIVE_KILLS` (3).
-- **Extension workers** ([extension-worker.ts](../ts/src/extension/extension-worker.ts), one per
-  enabled extension, proxied by [extension-host.ts](../ts/src/extension/extension-host.ts) and
-  owned by [extensions-controller.ts](../ts/src/web/server/extensions-controller.ts)) — run an
+- **Extension workers** ([extension-worker.ts](../src/ts/src/extension/extension-worker.ts), one per
+  enabled extension, proxied by [extension-host.ts](../src/ts/src/extension/extension-host.ts) and
+  owned by [extensions-controller.ts](../src/ts/src/web/server/extensions-controller.ts)) — run an
   [extension](extensions.md)'s `server.js`, loaded at runtime from `<cache>/extensions/`. The
   dock hooks feed them through
-  [extension-events-wiring.ts](../ts/src/main/extension-events-wiring.ts), which builds no
+  [extension-events-wiring.ts](../src/ts/src/main/extension-events-wiring.ts), which builds no
   event at all while no extension runs; events reach a worker in one batch per 250 ms.
   `/api/ext/<id>/<path>` is proxied to the worker and `/ext/<id>/ui.js` is served to the web
   UI, which mounts it with its own Preact. Same heartbeat as the plugin worker, but crashes
@@ -216,14 +216,14 @@ connection (desktop app closed) can still be replaced.
 
 The CORA ports (5343/5344) are protocol-fixed and can't fall back like the WebUI port. If
 either is in use (a second DeckBridge, a real Network Dock, the ESP32 bridge),
-`CoraDock.startWithRetry()` ([cora-dock.ts](../ts/src/main/cora-dock.ts)) logs "port in use" to
+`CoraDock.startWithRetry()` ([cora-dock.ts](../src/ts/src/main/cora-dock.ts)) logs "port in use" to
 the console + WebUI feed and retries every few seconds (unbounded for the primary dock),
 keeping the started WebUI alive instead of crashing. A shutdown signal during the wait still
 exits cleanly. A scanned dock calls it with `maxAttempts: 1`: a bind failure throws back to the
 `DockScanner`'s scan-tick retry instead of looping in place.
 
 The WebUI port does fall back. When the default 3000 is busy, `listenWithFallback()`
-([web-request-guard.ts](../ts/src/web/server/web-request-guard.ts)) tries every port in
+([web-request-guard.ts](../src/ts/src/web/server/web-request-guard.ts)) tries every port in
 33011–33099 in random order. `app.ts` logs a warning plus the usual `WebUI:` line, and the tray
 follows the bound port. An explicit `--webui-port` / `DECKBRIDGE_WEBUI_PORT` is strict: busy
 means startup fails. Both checks run per candidate: a connect probe (macOS lets `tjs.serve`
@@ -248,14 +248,14 @@ process.
 <summary>CLI parsing internals</summary>
 
 `app.ts` is the sole entry point (no separate CLI binary), and CLI parsing
-([cli.ts](../ts/src/shared/cli.ts)) runs first: `version`/`help`/`devices` must exit
+([cli.ts](../src/ts/src/shared/cli.ts)) runs first: `version`/`help`/`devices` must exit
 immediately, and flags must land in `tjs.env` before other modules read it. `parseCliArgs()` is
 a hand-rolled parser that must not import anything else in the tree. It recognizes six commands
 (`run` (default), `devices`, `diagnose`, `push`, `version`, `help`) plus flags: `--bind`,
 `--webui-port`, `--no-webui`, `--open`, `--headless`, `--log-level`, `--no-overrides`,
 `--no-extensions`, `--cache-dir`, `-h/--help`, `-V/--version`, and the `diagnose`-only `--out` and
 `--redact-commands`. `push` has positional args and its own flags, so the parser hands it the
-remaining args (`rest`) and [cli/push.ts](../ts/src/cli/push.ts) — a thin HTTP client for
+remaining args (`rest`) and [cli/push.ts](../src/ts/src/cli/push.ts) — a thin HTTP client for
 `/api/push/:channel` that loads no native libs and opens no device — parses them.
 `applyFlagsToEnv()` normalizes flags into `DECKBRIDGE_*` env vars (flags override env, which
 overrides defaults), so every downstream reader, including the HID worker thread (env is
@@ -264,12 +264,12 @@ accept `--mock`; release builds omit the mock driver and simulation routes.
 
 </details>
 
-`devices` ([cli/devices.ts](../ts/src/cli/devices.ts)) enumerates HID devices via
+`devices` ([cli/devices.ts](../src/ts/src/cli/devices.ts)) enumerates HID devices via
 `deckbridge-native` — enumeration-only, never `hid_open` (the macOS SIGBUS rule of
 `driver-manager.ts`'s presence check) — and prints a table before `tjs.exit(0)`. It is wired
 into no `mise` task; invoke it as `./deckbridge devices`.
 
-`diagnose` ([cli/diagnose.ts](../ts/src/cli/diagnose.ts)) writes a diagnostics report for bug
+`diagnose` ([cli/diagnose.ts](../src/ts/src/cli/diagnose.ts)) writes a diagnostics report for bug
 reports and exits — no server, never `hid_open`. It shares its builder with
 `GET /api/diagnostics`: `web/server/diagnostics.ts` is a **pure** function over injected
 sources, so both emit an identical report. The report embeds settings.json verbatim, commands
@@ -279,7 +279,7 @@ and all, by decision; `--redact-commands` opts out, and a review notice is the f
 ## HID device detection
 
 At startup `app.ts` constructs a `DriverManager`
-([driver-manager.ts](../ts/src/main/driver-manager.ts)); `probeAndOpen()` iterates
+([driver-manager.ts](../src/ts/src/main/driver-manager.ts)); `probeAndOpen()` iterates
 `DEVICE_MODELS` in priority order and returns the first device that opens. It delegates:
 
 - `driver-manager-discovery.ts` (`HidDiscovery`): scans on the scan worker and answers
@@ -307,7 +307,7 @@ backs off instead of scanning every 3 s.
 
 `DEVICE_MODELS` defines explicit probe priority. Elgato MK.2 and Mini come first, then
 Mirabox 293, 293S and K1, then AKP05E and AKP05, the rev. 2 boards, Fifine D6 and the
-Ulanzi D200, then the remaining rebadges. See [registry source](../ts/src/devices/registry.ts).
+Ulanzi D200, then the remaining rebadges. See [registry source](../src/ts/src/devices/registry.ts).
 [Supported devices](devices.mdx) records support evidence and
 [Device specs](device-specs.mdx) derives registry values; do not duplicate those inventories
 here.
@@ -326,7 +326,7 @@ Family differences that stay model-specific:
 ### Open strategy per device
 
 Every driver opens by path only, through `HidDeviceBase._openPath(path)`
-([devices/hid-device-base.ts](../ts/src/devices/hid-device-base.ts)). The scan worker
+([devices/hid-device-base.ts](../src/ts/src/devices/hid-device-base.ts)). The scan worker
 enumerates, `HidDiscovery.paths(model)` filters that snapshot by VID + PIDs (+ `usagePage`/
 `usage` when the model sets them), and `DriverManager`/`DockScanner` pass one path per physical
 unit to `open(hidPath)`. A model with no matching path is skipped; the USB worker never
@@ -346,7 +346,7 @@ interface; Elgato models match on VID + PID alone.
 <details>
 <summary>libhidapi candidate paths</summary>
 
-`loadHidapi()` ([ffi/hidapi.ts](../ts/src/ffi/hidapi.ts)) tries a platform-specific candidate
+`loadHidapi()` ([ffi/hidapi.ts](../src/ts/src/ffi/hidapi.ts)) tries a platform-specific candidate
 list via `FFI.dlopen`, `HIDAPI_LIB` first when set (packaged releases: the extracted embedded
 lib):
 
@@ -408,10 +408,10 @@ worker-side modules.
 The CORA capabilities packet (sent to the Elgato desktop on connect) advertises the child
 device geometry: rows, columns, key count, image dimensions, PID, product name, and serial.
 
-`applyDeviceModel()` in [driver-manager.ts](../ts/src/main/driver-manager.ts) is the entry
+`applyDeviceModel()` in [driver-manager.ts](../src/ts/src/main/driver-manager.ts) is the entry
 point for a primary-dock model change. It delegates its server-facing half to
-`applyModelToServers()` ([dock-status.ts](../ts/src/main/dock-status.ts)), wrapped as
-`CoraDock.applyModel()` ([cora-dock.ts](../ts/src/main/cora-dock.ts)) for every dock
+`applyModelToServers()` ([dock-status.ts](../src/ts/src/main/dock-status.ts)), wrapped as
+`CoraDock.applyModel()` ([cora-dock.ts](../src/ts/src/main/cora-dock.ts)) for every dock
 (`Dock.setModel()`/`Dock.start()`). The model's `cora` spec (`DeviceCoraSpec`) drives it:
 
 1. **PID** — `model.cora.productId`. Elgato models use their real USB PID; Mirabox 293/293S
@@ -449,16 +449,16 @@ tray/key-activity coupling) plus one **scanned** dock. Turning it off tears the 
 down. `MAX_DOCKS` (= 4) is the structural ceiling: it sizes the dock-index/CORA-port space, not
 the user-facing limit.
 
-Every dock is one **`Dock`** ([dock.ts](../ts/src/main/dock.ts)). It holds:
+Every dock is one **`Dock`** ([dock.ts](../src/ts/src/main/dock.ts)). It holds:
 
-- a **`CoraDock`** server pair ([cora-dock.ts](../ts/src/main/cora-dock.ts): pairing watchdog,
+- a **`CoraDock`** server pair ([cora-dock.ts](../src/ts/src/main/cora-dock.ts): pairing watchdog,
   `applyModel()`, `startWithRetry()`);
-- the attached `DockDriver` ([devices/driver.ts](../ts/src/devices/driver.ts), via
+- the attached `DockDriver` ([devices/driver.ts](../src/ts/src/devices/driver.ts), via
   `attach()`/`detach()`): the `WorkerHidDriver` proxy, or `MockDriver`, whose worker-only calls
   are no-ops so no call site needs `?.`;
 - the device identity and `DockPrefs`, the `ExtraKeyWidgets` scheduler, and the knob
   (`EncoderActions`) and side-key (`ExtraKeyActions`) overrides;
-- its own last-frame store (`LastFrames`, [dock-frames.ts](../ts/src/main/dock-frames.ts)).
+- its own last-frame store (`LastFrames`, [dock-frames.ts](../src/ts/src/main/dock-frames.ts)).
 
 The Dock handles the CORA side itself: images (`wireDockImages()`: driver, then frame store, then
 WebUI mirror), Elgato-app brightness (unless the per-device override is on), and pairing
@@ -469,13 +469,13 @@ mirror is just the hook set the caller passes.
 **Page-following layouts.** The side keys and strip zones can show a different layout per Elgato
 page. The USB worker already hashes every CORA frame for the image cache; it sends that hash to the main
 thread on the existing `imageSent` message (re-emitted as `frameHash`), so no hashing happens there. Each Dock owns a `DockPages`
-([dock-pages.ts](../ts/src/main/dock-pages.ts)) wrapping a `PageTracker`
-([page-tracker.ts](../ts/src/main/page-tracker.ts)): `noteFrame()` stores the hash and arms a
+([dock-pages.ts](../src/ts/src/main/dock-pages.ts)) wrapping a `PageTracker`
+([page-tracker.ts](../src/ts/src/main/page-tracker.ts)): `noteFrame()` stores the hash and arms a
 settle timer, and once the key burst is quiet the pure matcher
-([page-match.ts](../ts/src/shared/page-match.ts)) scores the saved pages
-([page-config.ts](../ts/src/shared/page-config.ts)). A commit repaints the widgets, whose
+([page-match.ts](../src/ts/src/shared/page-match.ts)) scores the saved pages
+([page-config.ts](../src/ts/src/shared/page-config.ts)). A commit repaints the widgets, whose
 `configFor` resolves through `DockPages.layoutConfig()`. A blank vector or a disconnected app holds
-the current layout. The WebUI's `PagesController` ([pages-controller.ts](../ts/src/web/server/pages-controller.ts))
+the current layout. The WebUI's `PagesController` ([pages-controller.ts](../src/ts/src/web/server/pages-controller.ts))
 caches each dock's latest observation, owns the snapshot/edit routes and tells the Dock to
 re-match (`pagesChanged`).
 
@@ -484,16 +484,16 @@ re-match (`pagesChanged`).
 
 `Dock.brightness` is the **requested** level (the slider, `settings.json`); the level on the
 panel is the **effective** one, computed by the per-dock `DockStandby`
-([dock-standby.ts](../ts/src/main/dock-standby.ts), pure maths in
-[standby-policy.ts](../ts/src/main/standby-policy.ts), injectable clock, main-thread timers
+([dock-standby.ts](../src/ts/src/main/dock-standby.ts), pure maths in
+[standby-policy.ts](../src/ts/src/main/standby-policy.ts), injectable clock, main-thread timers
 only). It owns:
 
 - the display state (`active | dimmed | night | standby | off`);
 - the input gate in `wireDriver` that swallows a waking press;
 - the 15 s app-gone debounce over the CORA child link;
-- the optional sleep/wake shell hooks ([standby-hooks.ts](../ts/src/main/standby-hooks.ts)).
+- the optional sleep/wake shell hooks ([standby-hooks.ts](../src/ts/src/main/standby-hooks.ts)).
 
-`StandbyClockPainter` ([standby-clock.ts](../ts/src/main/standby-clock.ts)) paints the standby
+`StandbyClockPainter` ([standby-clock.ts](../src/ts/src/main/standby-clock.ts)) paints the standby
 clock; the app's frames come back from `LastFrames`. The only new worker message is `setSleep`,
 sent only for a model that declares `sleep`; the rest reuses `setBrightness` and the splash
 path. The WebUI reads the state from the `status` broadcast (`displayState`,
@@ -520,7 +520,7 @@ over the splash (the Elgato app keeps its pairing and never re-pushes).
 
 </details>
 
-**`DockScanner`** ([dock-scanner.ts](../ts/src/main/dock-scanner.ts)) scans every
+**`DockScanner`** ([dock-scanner.ts](../src/ts/src/main/dock-scanner.ts)) scans every
 `HID_POLL_INTERVAL_MS` over HID paths no other dock claims. Each new unit gets a `Dock`
 (`createDock()`) in the same map, with its HID path claimed and the lowest free index
 (1..cap-1). With multi-deck off the free-index pool is **empty and the timer never runs**: a single
@@ -544,7 +544,7 @@ which wraps it as dock 0.
 A phone or tablet page is **dock 3** (`VIRTUAL_DOCK_INDEX`, CORA ports 5349/5350): fixed, not
 pool-allocated, so its ports — and the Elgato pairing, which is by IP:port — never move. It is
 the same `Dock` as every other, built around a **`VirtualDeckDriver`**
-([main/virtual-deck/](../ts/src/main/virtual-deck/virtual-deck-driver.ts)) instead of a USB
+([main/virtual-deck/](../src/ts/src/main/virtual-deck/virtual-deck-driver.ts)) instead of a USB
 worker: a main-thread `DockDriver` with no FFI. `renderCoraImage` (on the ACK path, so O(1))
 stores the frame and hands it to the **`DeckHub`**; a page's key press becomes a driver `'key'`
 event and takes the normal `wireCommonDriverEvents` → `child.sendKeyEvent` path.
@@ -552,16 +552,16 @@ event and takes the normal `wireCommonDriverEvents` → `child.sendKeyEvent` pat
 scan can never take it.
 
 The pages talk to a **fourth listener**, `DeckServer`
-([web/server/virtual-deck/](../ts/src/web/server/virtual-deck/deck-server.ts), port 44660): a
+([web/server/virtual-deck/](../src/ts/src/web/server/virtual-deck/deck-server.ts), port 44660): a
 separate `tjs.serve` that exists only while the feature is on and serves the page,
 `POST /deck/api/pair` and one WebSocket; no admin route is reachable on it.
-`VirtualDock` ([virtual-dock.ts](../ts/src/main/virtual-deck/virtual-dock.ts)) starts and
+`VirtualDock` ([virtual-dock.ts](../src/ts/src/main/virtual-deck/virtual-dock.ts)) starts and
 unwinds dock + hub + listener together; `wireVirtualDeck()` is the only thing `app.ts` calls.
 
 <details>
 <summary>Wire format, flow control and credentials</summary>
 
-The wire format is [contract-deck.ts](../ts/src/web/contract-deck.ts): JSON control messages and
+The wire format is [contract-deck.ts](../src/ts/src/web/contract-deck.ts): JSON control messages and
 binary image frames (`[type, key, format, 0] + JPEG`). tjs has no dependable send-buffer signal,
 so each page acks frames and `FrameQueue` keeps only the newest frame per key while the window
 is full. `HeldKeys` merges mirrored pages; liveness (3.5 s of silence) and a lateness check
@@ -571,7 +571,7 @@ buffer is dropped, never replayed.
 Credentials are the push plan's `dbp_…` records (hashed in `settings.json` `accessTokens`) with
 scope `deck`. A pairing is a one-time code exchanged at `/deck/api/pair`, and the WebSocket
 authenticates with its first message (browsers cannot set `Authorization` on a WebSocket). The
-page bundle is built separately for old browsers (`DECK_JS_TARGETS` in `ts/build.mjs`, plus a
+page bundle is built separately for old browsers (`DECK_JS_TARGETS` in `src/ts/build.mjs`, plus a
 legacy-API check).
 
 </details>
@@ -584,23 +584,23 @@ identity (a stable MAC/serial pair, so the Elgato desktop doesn't see a "new" de
 reconnect) persist to `<cacheRoot>/settings.json` (same cache root as the extracted native libs;
 see [Build pipeline](#build-pipeline)):
 
-- [settings-store.ts](../ts/src/infra/settings-store.ts) — disk I/O only:
+- [settings-store.ts](../src/ts/src/infra/settings-store.ts) — disk I/O only:
   `loadSettings()`/`saveSettings()` write atomically (`<target>.tmp-<pid>-<counter>` + rename,
   as in `native-libs.ts`), and `pluginsDir()` resolves the plugin-file directory.
-- [device-identity.ts](../ts/src/infra/device-identity.ts) — pure, no I/O.
+- [device-identity.ts](../src/ts/src/infra/device-identity.ts) — pure, no I/O.
   `deviceKeyFor(hidPath, serial?, modelId?)` prefers a stable `usb:<serial>` key over the
   volatile HID path; `generateMacAddress()`/`generateSerial()` derive a deterministic MAC/serial
   from that key via FNV-1a, so replugging the same device reproduces its identity.
-- [settings.ts](../ts/src/infra/settings.ts) — `PersistedSettings` is the sole `settings.json`
+- [settings.ts](../src/ts/src/infra/settings.ts) — `PersistedSettings` is the sole `settings.json`
   writer, loaded once by `app.ts` before the WebUI (also under `--no-webui`). It shape-guards on
   load and on JSON import (a corrupt `extraKeys` map is stripped rather than dropping the whole
   identity entry, which would force an Elgato re-pair) and provides `getOrCreateIdentity()`,
   `importDevices()`, `syncDockBrightness()`.
-- [dock-prefs.ts](../ts/src/infra/dock-prefs.ts) — `settings.for(deviceKey)` returns a
+- [dock-prefs.ts](../src/ts/src/infra/dock-prefs.ts) — `settings.for(deviceKey)` returns a
   `DockPrefs`: one dock's brightness override, extra keys, strip mode, knobs and tap feedback,
   read and written live. A dock with no entry (mock mode, pre-connect) gets a runtime-only
   fallback, never persisted.
-- [web/server/settings-file-controller.ts](../ts/src/web/server/settings-file-controller.ts) —
+- [web/server/settings-file-controller.ts](../src/ts/src/web/server/settings-file-controller.ts) —
   the WebUI's file surface: export, open in the OS, and import, pushing imported
   brightness/override/extra-key changes live to the driver and WS clients.
 
@@ -682,12 +682,12 @@ controllers on `RouteContext` directly; `WebUIController` holds only the state t
 
 Some device models expose physical keys **outside** the emulated CORA grid. The Mirabox 293S's
 6th column (wire ids 16/17/18, `model.keyMap.extraKeys`) has no switches, so those keys are
-display-only: not CORA keys, but able to show something. [extra-keys.ts](../ts/src/main/extra-keys.ts)
+display-only: not CORA keys, but able to show something. [extra-keys.ts](../src/ts/src/main/extra-keys.ts)
 lets the WebUI assign each a **widget**: `clock`, `date`, `text`, `weather` (Open-Meteo, no API
 key, plain HTTP since the slim runtime has no TLS), `command` (runs a user-supplied shell command
 and shows its stdout — full trust, like a build script), `plugin` (below), or `none`.
-`renderWidgetLines()` picks the text; [widget-layout.ts](../ts/src/shared/widget-layout.ts)
-lays it out in pixels and [widget-raster.ts](../ts/src/shared/widget-raster.ts) rasterizes it
+`renderWidgetLines()` picks the text; [widget-layout.ts](../src/ts/src/shared/widget-layout.ts)
+lays it out in pixels and [widget-raster.ts](../src/ts/src/shared/widget-raster.ts) rasterizes it
 into a 24-bit BMP in the style's colours. The BMP goes through the existing splash path, so the
 worker's transform, not the main thread, does the FFI JPEG encode. Each paint (bitmap, lines,
 style, clipped flag) is mirrored to the WebUI. A per-dock `ExtraKeyWidgets` scheduler (one
@@ -707,7 +707,7 @@ painted lines at every size in that style for the size picker; that is exact bec
 don't depend on the size. All atlases hold ASCII, Latin-1 and `…`; their shared glyph index is
 `assets/font-glyph-index.ts`, kept out of the atlas so the workers don't bundle it.
 The atlas data are latin1 strings (one char per byte), decoded with `Buffer.from(s, 'latin1')`.
-`scripts/gen-font-atlas.mjs` regenerates both files from the upstream BDFs and TTFs.
+`src/scripts/gen-font-atlas.mjs` regenerates both files from the upstream BDFs and TTFs.
 
 </details>
 
@@ -715,10 +715,10 @@ Extra keys *with* a switch exist too: the AJAZZ AKP05E paired as a Stream Deck +
 drops its right column from the 4×2 Plus grid, and its emulation key map lists those keys in
 `extraKeys` (image wire ids 15/10) with input codes in the parallel `extraKeyInputs` (5/10).
 `wireCommonDriverEvents` routes such a press to `onExtraKey` by image wire id instead of CORA,
-and a per-dock `ExtraKeyActions` ([command-actions.ts](../ts/src/main/command-actions.ts),
+and a per-dock `ExtraKeyActions` ([command-actions.ts](../src/ts/src/main/command-actions.ts),
 shared with the knob override in `encoders.ts`) runs the key's `pressCommand`, at most one
 process per key.
-[web/server/extra-keys-controller.ts](../ts/src/web/server/extra-keys-controller.ts) is the
+[web/server/extra-keys-controller.ts](../src/ts/src/web/server/extra-keys-controller.ts) is the
 WebUI-facing glue: assign/clear a widget or set a press command (independent fields of one
 config; persists + broadcasts), "run now" for command widgets, and the plugin dropdown/status.
 
@@ -761,7 +761,7 @@ module worker.
 A small Rust sidecar (`deckbridge-tray`, built with `tray-icon` + `tao`) shows a status icon and
 menu. The main process spawns it and talks to it over two channels: the tray's **stdout**
 (lifecycle + menu events) and a **loopback TCP** connection (icon/status pushes).
-`../ts/src/infra/tray.ts` (`TrayProcess`) owns the TS side; `app.ts` pushes a `TrayState` on
+`../src/ts/src/infra/tray.ts` (`TrayProcess`) owns the TS side; `app.ts` pushes a `TrayState` on
 every device/client connect and disconnect. `TrayProcess.close()` sends the sidecar `SIGTERM`
 so it doesn't outlive the main process.
 
@@ -777,7 +777,7 @@ and **Quit**. Rust only emits the click events. The TS side opens the WebUI item
 the restart, and owns settings, logging and the running-process check. The tray is spawned only when
 `DECKBRIDGE_TRAY_BIN` points at the binary (`mise run start` sets it); if it is unset or the
 spawn fails, `startTray()` returns `null` and the app runs normally. Protocol details:
-[rust/deckbridge-tray/README.md](https://github.com/lukasMega/DeckBridge/blob/main/rust/deckbridge-tray/README.md).
+[src/rust/deckbridge-tray/README.md](https://github.com/lukasMega/DeckBridge/blob/main/src/rust/deckbridge-tray/README.md).
 
 ## Build pipeline
 
@@ -793,8 +793,8 @@ and embedded into the main bundle through a virtual module:
 | 5 | `app.ts` + rest of `src` | — | `dist/bundle.js` |
 
 The browser-side `ui-entry.ts` subtree is bundled the same way and embedded as text via the
-`ui-ts-as-text` plugin. Extensions in `ts/src/extensions/` are never part of the binary:
-`ts/scripts/build-extensions.mjs` builds each into `ts/dist/extensions/<id>/`, and the release
+`ui-ts-as-text` plugin. Extensions in `src/ts/src/extensions/` are never part of the binary:
+`src/ts/scripts/build-extensions.mjs` builds each into `src/ts/dist/extensions/<id>/`, and the release
 ships each as its own zip.
 
 Native dylibs (`libdeckbridge_native`, `libhidapi`) are embedded into `bundle.js` at build time
@@ -825,7 +825,7 @@ flowchart LR
     PWSTR["plugin worker ESM string"]
     XWSTR["extension worker ESM string"]
     EB2["esbuild pass 5<br/>bundle main"]
-    BUNDLE["ts/dist/bundle.js<br/>~2.2 MB ESM<br/>(worker strings + native dylibs inlined)"]
+    BUNDLE["src/ts/dist/bundle.js<br/>~2.2 MB ESM<br/>(worker strings + native dylibs inlined)"]
     TJSC["tjs compile<br/>QuickJS bytecode"]
     BIN["./deckbridge<br/>standalone binary"]
 
@@ -861,13 +861,13 @@ the compiled binary, keeping the single-file binary self-contained.
 ## Testing
 
 ```bash
-mise run test        # bundle + run every ts/test/*.test.ts on the txiki.js runtime
+mise run test        # bundle + run every src/ts/test/*.test.ts on the txiki.js runtime
 mise run test-client # browser regressions for the web UI, in headless Chrome
 mise run ci-checks   # lint + typecheck + test + test-client + knip
 ```
 
 Tests run on the same QuickJS/txiki.js runtime as the app (not Node), with **no test
-framework**: each `ts/test/*.test.ts` is a standalone script using `tjs:assert` + a local
+framework**: each `src/ts/test/*.test.ts` is a standalone script using `tjs:assert` + a local
 `test()`/`runTest()` helper, and exits `tjs.exit(failed > 0 ? 1 : 0)`. The `test` task bundles
 each with `node build.mjs --test <name>` then runs `$TJS run dist/test/<name>.js` (also the
 single-file recipe).
@@ -875,23 +875,23 @@ single-file recipe).
 All tests are **hardware-free** (pure logic, fakes, local sockets). Real-device work lives in
 the `smoke` task (USB HID, needs a Mirabox) or `e2e` (black-box test of a packaged zip).
 
-The web UI has a separate suite: `ts/test/client-regressions.tsx` renders Preact against a real
-DOM in **headless Chrome**. `ts/scripts/test-client.mjs` bundles it to an IIFE, loads it in a
+The web UI has a separate suite: `src/ts/test/client-regressions.tsx` renders Preact against a real
+DOM in **headless Chrome**. `src/ts/scripts/test-client.mjs` bundles it to an IIFE, loads it in a
 temp HTML page with `--dump-dom`, and asserts the dump contains `data-result="pass"` (browser
 from `CHROME_BIN`, else the macOS Chrome path, else `google-chrome` on `PATH`). It covers what
 can't run under `tjs`: the hand-rolled `useSyncExternalStore` port, the shallow-memo `useStore`
-selector (`ts/src/web/client/lib/store.ts`), and the clipboard copy UI. It is a `.tsx`, so
+selector (`src/ts/src/web/client/lib/store.ts`), and the clipboard copy UI. It is a `.tsx`, so
 `mise run test` never picks it up; `ci-checks` runs it as `test-client`.
 
 <details>
 <summary>Test coverage by area</summary>
 
-Test file names, by area (`ts/test/<name>.test.ts`):
+Test file names, by area (`src/ts/test/<name>.test.ts`):
 
 - **CORA framing** — `packets`, `cora-frame` (resync, oversized `payloadLength`), `assembler`, `elgato-child-image-bounds` (out-of-range `keyIndex` drop).
 - **Image pipeline** — `translator`, `image-cache`, `dock-frames` (driver-before-WebUI order, same-model replay), `image-render`.
 - **Drivers & models** — `device-models` (probe order, keyMap permutations), `driver-manager`, `dock`, `hid-worker-host` (failed-`open` reuse), `hid-worker-batching`, `mirabox-parse`, `k1pro-chunk-pad`, `ulanzi-protocol` (`0x7c7c` framing, chunking, input), `ulanzi-zip` (CRC-32, stored ZIP, boundary-byte retry), `ulanzi-page` (coalescing, full-then-partial, flush rate limit).
-- **Device catalog** — `device-catalog-baseline` (hand-written expectations per model), `device-catalog-validate` (a failing fixture per validator check), `packet-replay` (versioned fixtures in `ts/test/fixtures/packets/` replayed through the real drivers on a fake hidapi).
+- **Device catalog** — `device-catalog-baseline` (hand-written expectations per model), `device-catalog-validate` (a failing fixture per validator check), `packet-replay` (versioned fixtures in `src/ts/test/fixtures/packets/` replayed through the real drivers on a fake hidapi).
 - **Servers** — `server` (primary + child over real TCP), `pairing` (full MK.2 handshake), `feature-response`.
 - **Web & infra** — `web-ui-server`, `ui-helpers-docks`, `key-preview`, `tray`, `mdns-advertiser`, `native-libs`, `buffer-shim`.
 - **Settings & identity** — `settings-store` (atomic write, corrupt JSON), `device-identity` (stable key, deterministic MAC/serial).
@@ -912,8 +912,8 @@ mise run coverage    # instrument, run all tests, emit merged report
 The task runs the full tjs suite under **Istanbul source instrumentation**, which is
 engine-agnostic (JS rewritten to increment counters on `globalThis.__coverage__`), so tests run
 on real **txiki.js/QuickJS-ng**, not Node/vitest (which can't host the FFI, socket and worker
-tests). Each process flushes its map to `ts/coverage/.tmp/<name>.json`;
-`ts/scripts/coverage-report.mjs` (Node) merges them into `../ts/coverage` (stdout summary,
+tests). Each process flushes its map to `src/ts/coverage/.tmp/<name>.json`;
+`src/ts/scripts/coverage-report.mjs` (Node) merges them into `../src/ts/coverage` (stdout summary,
 `index.html` + `lcov-report/`, `lcov.info`). The task builds the Rust dylib first
 (`depends = ["deckbridge-native"]`) so FFI tests run for real. `COVERAGE_ENFORCE=1` fails below
 thresholds (off by default).
@@ -931,7 +931,7 @@ flowchart TD
         MIR["MiraboxDriver<br/>devices/mirabox/driver.ts"]
     end
 
-    subgraph "Platform shims (ts/src/platform/)"
+    subgraph "Platform shims (src/ts/src/platform/)"
         TCP["tcp.ts<br/>NodeLikeSocket / NodeLikeServer<br/>createServer / createConnection"]
         BUF_SHIM["buffer-shim.ts<br/>Buffer = Uint8Array subclass<br/>(txiki codecs, no npm buffer)"]
         EV_SHIM["events-shim.ts<br/>minimal EventEmitter<br/>(own, no npm dep)"]
@@ -1077,13 +1077,13 @@ graph LR
 <details>
 <summary>Repository tree</summary>
 
-Tier import rules are enforced in `ts/eslint.config.mjs`.
+Tier import rules are enforced in `src/ts/eslint.config.mjs`.
 
 ```
 deckbridge/
 ├── mise.toml           ← task runner (build, compile, run, typecheck, test)
 ├── docs-site/          ← Docusaurus documentation site (npm; mermaid→SVG, local search)
-├── ts/
+├── src/ts/
 │   ├── build.mjs       ← esbuild config (also bundles tests via --test <name>)
 │   ├── test/           ← *.test.ts suite (run on the txiki.js runtime; see "Testing")
 │   ├── src/            ← one folder per runtime tier; each is one eslint-plugin-boundaries element
@@ -1093,7 +1093,7 @@ deckbridge/
 │   │   └── web/          ← contract*.ts (wire DTOs) · server/ · client/ (browser UI)
 │   └── dist/             ← bundle.js (~2.2 MB, workers + native dylibs inlined)
 │                            · hid-worker.js · hid-scan-worker.js · plugin-worker.js (debug copies)
-├── rust/
+├── src/rust/
 │   ├── deckbridge-native/   ← image resize/rotate + JPEG/BMP/PNG encode + HID path-enum cdylib
 │   │                          (FFI via DECKBRIDGE_NATIVE_LIB);
 │   │                          Cargo features: jpeg-upstream (default) / jpeg-fork, HID behind `usb`

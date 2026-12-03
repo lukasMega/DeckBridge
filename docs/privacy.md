@@ -84,7 +84,7 @@ are never sent.
 <details>
 <summary>When DeckBridge does not ping at all</summary>
 
-The ping is skipped when any of these is true (`ts/src/infra/daily-ping-env.ts` has the
+The ping is skipped when any of these is true (`src/ts/src/infra/daily-ping-env.ts` has the
 whole rule):
 
 - **You turned it off**: `--no-daily-ping`, `DECKBRIDGE_NO_DAILY_PING=1`, or `DO_NOT_TRACK=1`.

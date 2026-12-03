@@ -1,5 +1,5 @@
 {
-  "_generated": "by ts/scripts/gen-device-docs.mjs — do not edit. Run 'mise run devices-generate'.",
+  "_generated": "by src/ts/scripts/gen-device-docs.mjs — do not edit. Run 'mise run devices-generate'.",
   "tables": {
     "identity": {
       "columns": [
