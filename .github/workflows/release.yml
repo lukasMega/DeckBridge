@@ -5,7 +5,7 @@ name: Release deckbridge
 on:
   push:
     branches: [main]
-    paths: ['ts/package.json']
+    paths: ['src/ts/package.json']
   workflow_dispatch:
     inputs:
       skip_release:
@@ -41,7 +41,7 @@ jobs:
       - name: Read version
         id: version
         run: |
-          VERSION=$(node -p "require('./ts/package.json').version")
+          VERSION=$(node -p "require('./src/ts/package.json').version")
           TAG="deckbridge-v$VERSION"
           if [[ "$GITHUB_EVENT_NAME" == "push" ]] && git rev-parse "$TAG" >/dev/null 2>&1; then
             SHOULD_BUILD=false
@@ -97,7 +97,7 @@ jobs:
 
       - name: Sync Tauri version
         if: matrix.tauri == '1'
-        run: node scripts/sync-version.mjs
+        run: node src/scripts/sync-version.mjs
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -106,8 +106,8 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            rust -> target
-            src-tauri -> target
+            src/rust -> target
+            src/src-tauri -> target
           shared-key: release-${{ matrix.platform }}
 
       # Cache invalidates when runtime version or build scripts change.
@@ -115,7 +115,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: vendor/txiki.js/build/tjs
-          key: tjs-slim-${{ matrix.platform }}-${{ hashFiles('mise.toml', 'scripts/tjs-build.mjs', 'scripts/tjs-download.mjs') }}
+          key: tjs-slim-${{ matrix.platform }}-${{ hashFiles('mise.toml', 'src/scripts/tjs-build.mjs', 'src/scripts/tjs-download.mjs') }}
 
       - name: Install libhidapi (macOS)
         if: startsWith(matrix.os, 'macos')
@@ -139,14 +139,14 @@ jobs:
       - name: Ad-hoc sign deckbridge-tray (macOS)
         if: startsWith(matrix.os, 'macos')
         run: |
-          codesign --force --sign - --timestamp=none rust/target/release/deckbridge-tray
+          codesign --force --sign - --timestamp=none src/rust/target/release/deckbridge-tray
           codesign -dv deckbridge 2>&1 | head -3
 
       - name: Package
-        run: node scripts/package.mjs
+        run: node src/scripts/package.mjs
 
       - name: Smoke test (boots cleanly, serves, shuts down)
-        run: ./scripts/e2e-smoke.sh
+        run: ./src/scripts/e2e-smoke.sh
 
       # Extensions are platform-independent, so one job ships them. After the smoke
       # test: it boots the newest zip in dist/.
@@ -159,8 +159,8 @@ jobs:
         if: matrix.platform == 'linux-x86_64'
         run: |
           mise run build-relay-node
-          out="dist/deckbridge-relay-v$(node -p "require('./ts/package.json').version").mjs"
-          cp ts/dist/deckbridge-relay.mjs "$out"
+          out="dist/deckbridge-relay-v$(node -p "require('./src/ts/package.json').version").mjs"
+          cp src/ts/dist/deckbridge-relay.mjs "$out"
           node "$out" --help > /dev/null
 
       - uses: actions/upload-artifact@v7
@@ -173,17 +173,17 @@ jobs:
 
       - name: Install pinned Tauri CLI
         if: matrix.tauri == '1'
-        working-directory: src-tauri
+        working-directory: src/src-tauri
         run: pnpm install --frozen-lockfile
 
       - name: Stage Tauri sidecars
         if: matrix.tauri == '1'
         run: |
-          mkdir -p src-tauri/binaries
-          cp deckbridge "src-tauri/binaries/deckbridge-${{ matrix.triple }}"
-          cp rust/target/release/deckbridge-tray "src-tauri/binaries/deckbridge-tray-${{ matrix.triple }}"
-          chmod +x "src-tauri/binaries/deckbridge-${{ matrix.triple }}" "src-tauri/binaries/deckbridge-tray-${{ matrix.triple }}"
-          codesign --force --sign - --timestamp=none "src-tauri/binaries/deckbridge-tray-${{ matrix.triple }}"
+          mkdir -p src/src-tauri/binaries
+          cp deckbridge "src/src-tauri/binaries/deckbridge-${{ matrix.triple }}"
+          cp src/rust/target/release/deckbridge-tray "src/src-tauri/binaries/deckbridge-tray-${{ matrix.triple }}"
+          chmod +x "src/src-tauri/binaries/deckbridge-${{ matrix.triple }}" "src/src-tauri/binaries/deckbridge-tray-${{ matrix.triple }}"
+          codesign --force --sign - --timestamp=none "src/src-tauri/binaries/deckbridge-tray-${{ matrix.triple }}"
 
       # Intel source tree needs removal before DMG creation (~1 GB).
       - name: Reclaim Tauri disk space
@@ -199,7 +199,7 @@ jobs:
       # The key has no password: do not pass TAURI_SIGNING_PRIVATE_KEY_PASSWORD (any non-empty value fails decryption).
       - name: Build Tauri dmg + updater bundle
         if: matrix.tauri == '1'
-        working-directory: src-tauri
+        working-directory: src/src-tauri
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
@@ -227,9 +227,9 @@ jobs:
         with:
           name: ${{ matrix.platform }}-dmg
           path: |
-            src-tauri/target/release/bundle/dmg/*.dmg
-            src-tauri/target/release/bundle/macos/*.app.tar.gz
-            src-tauri/target/release/bundle/macos/*.app.tar.gz.sig
+            src/src-tauri/target/release/bundle/dmg/*.dmg
+            src/src-tauri/target/release/bundle/macos/*.app.tar.gz
+            src/src-tauri/target/release/bundle/macos/*.app.tar.gz.sig
           if-no-files-found: error
 
   # Windows ships both portable ZIP and Tauri NSIS installer.
@@ -244,7 +244,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Sync version into Cargo.toml/tauri.conf.json
-        run: node scripts/sync-version.mjs
+        run: node src/scripts/sync-version.mjs
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -253,8 +253,8 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            rust -> target
-            src-tauri -> target
+            src/rust -> target
+            src/src-tauri -> target
           shared-key: release-windows-x86_64
 
       - name: Cache txiki.js runtime
@@ -288,7 +288,7 @@ jobs:
       - uses: jdx/mise-action@v5
 
       - name: Install pinned Tauri CLI
-        working-directory: src-tauri
+        working-directory: src/src-tauri
         run: pnpm install --frozen-lockfile
 
       # Runtime needs icon stamping before relay compilation.
@@ -299,21 +299,21 @@ jobs:
       - name: Stamp icon + version info into the runtime
         run: |
           Invoke-WebRequest -Uri "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" -OutFile rcedit.exe
-          ./scripts/stamp-exe.ps1 -Target "vendor/txiki.js/build/tjs.exe" -Rcedit "rcedit.exe"
+          ./src/scripts/stamp-exe.ps1 -Target "vendor/txiki.js/build/tjs.exe" -Rcedit "rcedit.exe"
 
       - name: Compile relay binary
         run: mise run compile
 
       # Tray binary has no overlay; stamp after compilation.
       - name: Stamp icon + version info into the tray binary
-        run: ./scripts/stamp-exe.ps1 -Target "rust/target/release/deckbridge-tray.exe" -Rcedit "rcedit.exe"
+        run: ./src/scripts/stamp-exe.ps1 -Target "src/rust/target/release/deckbridge-tray.exe" -Rcedit "rcedit.exe"
 
       - name: Smoke test (real mode, poll WebUI, then kill)
-        run: ./scripts/e2e-smoke.ps1
+        run: ./src/scripts/e2e-smoke.ps1
 
       # Package portable binaries before staging Tauri sidecars.
       - name: Package portable zip
-        run: node scripts/package.mjs
+        run: node src/scripts/package.mjs
 
       - uses: actions/upload-artifact@v7
         with:
@@ -325,12 +325,12 @@ jobs:
       - name: Stage sidecars for Tauri (target-triple names)
         run: |
           $relay = if (Test-Path "deckbridge.exe") { "deckbridge.exe" } else { "deckbridge" }
-          Copy-Item $relay "src-tauri/binaries/deckbridge-x86_64-pc-windows-msvc.exe" -Force
-          Copy-Item "rust/target/release/deckbridge-tray.exe" "src-tauri/binaries/deckbridge-tray-x86_64-pc-windows-msvc.exe" -Force
-          Get-ChildItem "src-tauri/binaries/"
+          Copy-Item $relay "src/src-tauri/binaries/deckbridge-x86_64-pc-windows-msvc.exe" -Force
+          Copy-Item "src/rust/target/release/deckbridge-tray.exe" "src/src-tauri/binaries/deckbridge-tray-x86_64-pc-windows-msvc.exe" -Force
+          Get-ChildItem "src/src-tauri/binaries/"
 
       - name: Build Tauri NSIS installer + updater signature
-        working-directory: src-tauri
+        working-directory: src/src-tauri
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
@@ -343,8 +343,8 @@ jobs:
         with:
           name: windows-x86_64
           path: |
-            src-tauri/target/release/bundle/nsis/*-setup.exe
-            src-tauri/target/release/bundle/nsis/*-setup.exe.sig
+            src/src-tauri/target/release/bundle/nsis/*-setup.exe
+            src/src-tauri/target/release/bundle/nsis/*-setup.exe.sig
           if-no-files-found: error
 
   publish-virustotal-docs:

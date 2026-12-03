@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import Layout from '@theme/Layout';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import styles from './demo.module.css';
-import appIcon from '../../../src-tauri/icons/128x128.png';
-import trayDisconnected from '../../../rust/deckbridge-tray/icons/icon-disconnected.png';
-import trayUsb from '../../../rust/deckbridge-tray/icons/icon-usb-only.png';
-import trayFull from '../../../rust/deckbridge-tray/icons/icon-full.png';
+import appIcon from '../../../src/src-tauri/icons/128x128.png';
+import trayDisconnected from '../../../src/rust/deckbridge-tray/icons/icon-disconnected.png';
+import trayUsb from '../../../src/rust/deckbridge-tray/icons/icon-usb-only.png';
+import trayFull from '../../../src/rust/deckbridge-tray/icons/icon-full.png';
 
 export default function Demo(): ReactNode {
   const demoUrl = useBaseUrl('/demo-app/index.html');

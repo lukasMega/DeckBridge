@@ -1,11 +1,11 @@
 # typos spell-check allowlist — protocol/domain terms that are not misspellings.
 [files]
 extend-exclude = [
-  "ts/node_modules/",
-  "rust/target/",
-  "rust/jpeg-encoder/",
+  "src/ts/node_modules/",
+  "src/rust/target/",
+  "src/rust/jpeg-encoder/",
   "vendor/",
-  "ts/package-lock.json",
+  "src/ts/package-lock.json",
   "**/*.lock",
   "graphify-out/",
   "dist/",

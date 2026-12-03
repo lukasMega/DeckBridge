@@ -84,4 +84,4 @@ two-thread design. The real number is under a millisecond. The design is still r
 for a different reason — it's the burst of USB writes *after* processing that would block
 things. All four places quoting the wrong figure have been fixed.
 
-Full numbers and how to reproduce them: `rust/PERF.md`.
+Full numbers and how to reproduce them: `src/rust/PERF.md`.

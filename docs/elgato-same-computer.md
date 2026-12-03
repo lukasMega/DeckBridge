@@ -306,5 +306,5 @@ itself must keep running (start it by hand if you chose no automatic start).
   macOS firewall. In System Settings > Network > Firewall > Options, allow incoming connections for
   `deckbridge`. Repeat after each new version. Linux needs no such step.
 - On Linux, announcing the relay needs `avahi-publish-service` (package `avahi-utils`).
-- `examples/tcp-proxy` is a small Node 24 script that does the same job and prints every CORA message in one
+- `src/contrib/tcp-proxy` is a small Node 24 script that does the same job and prints every CORA message in one
   line. Use it to debug.

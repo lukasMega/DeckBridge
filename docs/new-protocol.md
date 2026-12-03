@@ -41,7 +41,7 @@ Full pipeline diagram (threads, cache, transform): [Image Flow](./image-flow.md)
 | `devices/usb-drivers.ts` | One `USB_DRIVERS` entry |
 | `devices/protocol/<proto>.ts` + `PROTOCOL_STRATEGY` | Path B only |
 | a driver class | Path C only |
-| `ts/test/` | Protocol tests; expectations are hand-written, never derived from the code they check |
+| `src/ts/test/` | Protocol tests; expectations are hand-written, never derived from the code they check |
 
 Registration, notes and generated files then follow
 [Adding a device](./adding-a-device.md#3-register). `translator.ts`, `dock-frames.ts`,
@@ -91,7 +91,7 @@ brightness command, and any required handshake/heartbeat.
 ## Step 1 — write the `DeviceModel`
 
 ```typescript
-// ts/src/devices/acme/acme-x5.ts
+// src/ts/src/devices/acme/acme-x5.ts
 import type { DeviceModel } from '../driver.js';
 import { IMAGE_JPEG_QUALITY, ELGATO_MK2_PID } from '../../shared/types.js';
 
@@ -176,7 +176,7 @@ frames (some hardware does), set `splash.transformOverride` rather than changing
 
 > ⚠️ **`colorMode` is a no-op for JPEG devices.** Nothing reads it —
 > `translator.ts:transformImageForDevice` doesn't forward a `color_mode` field, and
-> `image_proc_transform` (`rust/deckbridge-native/src/lib.rs`) has no such parameter. For
+> `image_proc_transform` (`src/rust/deckbridge-native/src/lib.rs`) has no such parameter. For
 > `format: 'bmp'` (gen1/Mini) the output is BGR only because `encode_bmp` writes BGR
 > unconditionally. **So `colorMode: 'bgr'` will not fix swapped red/blue on a JPEG device.**
 >
@@ -218,7 +218,7 @@ Protocol facts live in one table, `PROTOCOLS` in `devices/protocol-metadata.ts`;
 `DeviceProtocol` is its key type:
 
 ```typescript
-// ts/src/devices/protocol-metadata.ts
+// src/ts/src/devices/protocol-metadata.ts
   'acme-v1': { tunableWireKeys: ['packetSize', 'inSize'], family: 'mirabox-v3', strategy: false },
 ```
 
@@ -269,7 +269,7 @@ brightness/reset and snapshot-style key states; if the device differs, choose Pa
 
 For a fundamentally different communication pattern (handshake, heartbeat, multi-step
 init), write a driver class that extends `HidDeviceBase`
-(`ts/src/devices/hid-device-base.ts`): it owns the per-worker lib singleton, the
+(`src/ts/src/devices/hid-device-base.ts`): it owns the per-worker lib singleton, the
 path-only open, the device handle, the polling read loop, and the SIGBUS-safe teardown.
 Implement the worker-side `UsbDriver` interface from `usb-drivers.ts`.
 
@@ -314,7 +314,7 @@ because a full page can take hundreds of blocking HID writes. Page framing lives
 missing entry is a type error. Path B maps to `ElgatoHidDriver`, Path C to its own class.
 
 ```typescript
-// ts/src/devices/usb-drivers.ts
+// src/ts/src/devices/usb-drivers.ts
 import { AcmeDriver } from './acme/acme-driver.js';
 
 export const USB_DRIVERS: Record<DeviceProtocol, (model: DeviceModel) => UsbDriver> = {
@@ -323,7 +323,7 @@ export const USB_DRIVERS: Record<DeviceProtocol, (model: DeviceModel) => UsbDriv
 };
 ```
 
-`ts/test/packet-replay.test.ts` replays recorded traffic through the real driver;
+`src/ts/test/packet-replay.test.ts` replays recorded traffic through the real driver;
 `mise run device-capture -- --model <id>` writes a fixture skeleton for a connected deck.
 
 ---

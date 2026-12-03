@@ -35,7 +35,7 @@ succeed. The first that works is logged (`loadHidapi: using <path>`) and returne
 
 | Order | Source | Path(s) | When used |
 |-------|--------|---------|-----------|
-| 1 | `HIDAPI_LIB` env (bundled) | extracted lib in the per-version cache dir | Packaged releases — `ts/src/infra/native-libs.ts` extracts the embedded lib and sets `HIDAPI_LIB` before launch. End users need no brew. |
+| 1 | `HIDAPI_LIB` env (bundled) | extracted lib in the per-version cache dir | Packaged releases — `src/ts/src/infra/native-libs.ts` extracts the embedded lib and sets `HIDAPI_LIB` before launch. End users need no brew. |
 | 2 | macOS system (`FFI.suffix === 'dylib'`) | `/opt/homebrew/lib/libhidapi.dylib`, `/usr/local/lib/libhidapi.dylib`, then bare `libhidapi.dylib` | Dev machines / unbundled runs — relies on `brew install hidapi`. |
 | 2 | Windows (`'dll'`) | `hidapi.dll`, `C:\Windows\System32\hidapi.dll` | — |
 | 2 | Linux (else) | `/usr/lib/x86_64-linux-gnu/libhidapi-hidraw.so.0`, `/usr/lib/libhidapi-hidraw.so.0`, then `libhidapi-hidraw.so.0` / bare `libhidapi.so` | `sudo apt install libhidapi-dev`. |
@@ -119,7 +119,7 @@ Older libraries therefore retain basic transport.
 
 Native legacy lookup exports remain available.
 Current discovery bindings bypass those exports.
-See `rust/deckbridge-native/src/hid.rs` for declarations.
+See `src/rust/deckbridge-native/src/hid.rs` for declarations.
 
 ## Handle lifecycle
 
@@ -133,16 +133,16 @@ Discovery reset runs on its scan thread.
 
 | File | Responsibility |
 |---|---|
-| `ts/src/ffi/hidapi.ts` | Transport loading; full inventory; matching |
-| `ts/src/ffi/hid-discovery.ts` | Filtered scans and discovery reset |
-| `ts/src/worker/hid-scan-worker.ts` | Enumeration thread and registry filters |
-| `ts/src/main/driver-manager-discovery.ts` | Snapshot-based device path selection |
-| `ts/src/devices/hid-device-base.ts` | Path open, polling, transport cleanup |
-| `rust/deckbridge-native/src/hid.rs` | Native inventory and legacy exports |
-| `ts/src/infra/native-libs.ts` | Embedded-library extraction and environment |
+| `src/ts/src/ffi/hidapi.ts` | Transport loading; full inventory; matching |
+| `src/ts/src/ffi/hid-discovery.ts` | Filtered scans and discovery reset |
+| `src/ts/src/worker/hid-scan-worker.ts` | Enumeration thread and registry filters |
+| `src/ts/src/main/driver-manager-discovery.ts` | Snapshot-based device path selection |
+| `src/ts/src/devices/hid-device-base.ts` | Path open, polling, transport cleanup |
+| `src/rust/deckbridge-native/src/hid.rs` | Native inventory and legacy exports |
+| `src/ts/src/infra/native-libs.ts` | Embedded-library extraction and environment |
 
 ## Related docs
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md) → **libhidapi loading** / **HID path enumeration** sections (the canonical reference; a deep-dive page, not listed in the sidebar).
-- `rust/README.md` → how `DECKBRIDGE_NATIVE_LIB` is wired and the path-based open flow.
+- `src/rust/README.md` → how `DECKBRIDGE_NATIVE_LIB` is wired and the path-based open flow.
 - [Adding a new protocol](./new-protocol.md) → a new device driver on `HidDeviceBase`.

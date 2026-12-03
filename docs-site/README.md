@@ -36,7 +36,7 @@ that bypass trust restrictions (CVE-2026-103923). Mermaid and its CLI still
 require v0.16; remove this override once all parents permit a fixed release.
 Security tests exercise both CommonJS and ESM copies used by these packages.
 
-`pnpm-workspace.yaml` applies version-specific patches from `../patches/`:
+`pnpm-workspace.yaml` applies version-specific patches from `../src/patches/`:
 
 - `braces@3.0.3` (CVE-2026-93687): reject patterns exceeding 100 nested
   brace/parenthesis blocks before recursive AST walkers run. The TypeScript

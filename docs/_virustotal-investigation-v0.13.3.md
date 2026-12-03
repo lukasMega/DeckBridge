@@ -129,8 +129,8 @@ Runtime then loads them through FFI.
 
 Relevant implementation:
 
-- [`native-libs.ts`](../ts/src/infra/native-libs.ts)
-- [`build.mjs`](../ts/build.mjs)
+- [`native-libs.ts`](../src/ts/src/infra/native-libs.ts)
+- [`build.mjs`](../src/ts/build.mjs)
 
 Malware often uses similar patterns.
 Both extracted DLLs scan clean.
@@ -143,7 +143,7 @@ Missing reputation increases ML sensitivity.
 
 Relevant configuration:
 
-- [`tauri.conf.json`](../src-tauri/tauri.conf.json)
+- [`tauri.conf.json`](../src/src-tauri/tauri.conf.json)
 - [`release.yml`](../.github/workflows/release.yml)
 
 ## Supply-Chain Review

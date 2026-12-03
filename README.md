@@ -1,4 +1,4 @@
-<img src="src-tauri/icons/128x128.png" alt="DeckBridge icon" width="96" align="right" />
+<img src="src/src-tauri/icons/128x128.png" alt="DeckBridge icon" width="96" align="right" />
 
 # DeckBridge
 
@@ -177,7 +177,7 @@ Log level precedence: --log-level > $DECKBRIDGE_LOG_LEVEL > settings.json
 
 For unattended Linux (Raspberry Pi / DietPi) under systemd, see
 [Headless Linux](https://lukasmega.github.io/DeckBridge/headless-linux) and
-`scripts/packaging/linux/`.
+`src/scripts/packaging/linux/`.
 
 ## ⚠ Hobby use only
 
@@ -199,9 +199,9 @@ Technical guides:
 
 ## License
 
-[MIT](LICENSE). The vendored [`rust/jpeg-encoder`](rust/jpeg-encoder) fork keeps its
+[MIT](LICENSE). The vendored [`src/rust/jpeg-encoder`](src/rust/jpeg-encoder) fork keeps its
 upstream license ((MIT OR Apache-2.0) AND IJG); third-party notices in
-[`scripts/LICENSE-hidapi.txt`](scripts/LICENSE-hidapi.txt),
-[`scripts/LICENSE-spleen.txt`](scripts/LICENSE-spleen.txt),
-[`scripts/LICENSE-helvetica.txt`](scripts/LICENSE-helvetica.txt) and
-[`scripts/LICENSE-barlow.txt`](scripts/LICENSE-barlow.txt) (widget fonts).
+[`src/scripts/LICENSE-hidapi.txt`](src/scripts/LICENSE-hidapi.txt),
+[`src/scripts/LICENSE-spleen.txt`](src/scripts/LICENSE-spleen.txt),
+[`src/scripts/LICENSE-helvetica.txt`](src/scripts/LICENSE-helvetica.txt) and
+[`src/scripts/LICENSE-barlow.txt`](src/scripts/LICENSE-barlow.txt) (widget fonts).

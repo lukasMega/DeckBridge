@@ -36,7 +36,7 @@ jobs:
           - language: javascript-typescript
             paths: ''
           - language: rust
-            paths: '^(rust/(deckbridge-native/|Cargo\.|rust-toolchain)|\.github/(workflows/codeql\.yml|codeql/))'
+            paths: '^(src/rust/(deckbridge-native/|Cargo\.|rust-toolchain)|\.github/(workflows/codeql\.yml|codeql/))'
     steps:
       - uses: actions/checkout@v7
         with:
