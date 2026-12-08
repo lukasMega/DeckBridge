@@ -530,9 +530,12 @@ A scanned dock is self-contained: its own CORA server pair on ports strided by
 `CORA_PORT_STRIDE` (`5343 + 2·index` / `5344 + 2·index`), its own mDNS advertisement and
 identity, its own `WorkerHidDriver` (own worker thread and libhidapi handle). `Dock.start()`
 binds with `maxAttempts: 1` (the primary's `startWithRetry()` retries unboundedly because its
-ports are protocol-fixed); the scanner's tick is its retry. A scanned dock has no tray, no
-key-activity feed and no replug replay: it stops with its USB unit, and a replugged unit is a
-new dock.
+ports are protocol-fixed); the scanner's tick is its retry. A scanned dock has no tray and no
+key-activity feed. If its USB unit drops while the Elgato app is attached, the scanner holds the
+dock (CORA pair up, index reserved) and re-attaches the unit when it returns, because the app does
+not reconnect to a network dock that closed. Otherwise, or when the unit reports no serial, the
+dock stops with its unit and a replugged unit is a new dock. A held dock lasts until restart or
+until multi-deck is turned off.
 
 `app.ts` wires a `coraDockFactory` returning a `CoraDock` per identity, calls
 `driverManager.startScan()` on startup and `stopScannedDocks()` on shutdown. The primary dock's
