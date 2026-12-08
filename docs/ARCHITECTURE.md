@@ -531,7 +531,7 @@ A scanned dock is self-contained: its own CORA server pair on ports strided by
 identity, its own `WorkerHidDriver` (own worker thread and libhidapi handle). `Dock.start()`
 binds with `maxAttempts: 1` (the primary's `startWithRetry()` retries unboundedly because its
 ports are protocol-fixed); the scanner's tick is its retry. A scanned dock has no tray and no
-key-activity feed. If its USB unit drops while the Elgato app is attached, the scanner holds the
+key-activity feed. If the Elgato app has paired the dock and its USB unit drops, the scanner holds the
 dock (CORA pair up, index reserved) and re-attaches the unit when it returns, because the app does
 not reconnect to a network dock that closed. Otherwise, or when the unit reports no serial, the
 dock stops with its unit and a replugged unit is a new dock. A held dock lasts until restart or
