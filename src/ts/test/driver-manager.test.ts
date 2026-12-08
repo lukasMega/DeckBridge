@@ -1047,6 +1047,22 @@ await test('C4. extra driver disconnect frees its index; a third model reuses in
   assert.equal(identities[1]?.index, 1, 'freed index 1 is reused (lowest free wins)');
 });
 
+await test('C4b. extra driver disconnect re-inits discovery so a replug is seen again', async () => {
+  const { usb, driverManager, drivers, present } = setupCoord();
+  present.add(DEFAULT_MODEL.id);
+  present.add(MIRABOX_293_MODEL.id);
+  let resets = 0;
+  usb.discovery.requestReset = () => {
+    resets++;
+  };
+
+  await driverManager.tryRealConnect();
+  await driverManager.__scanOnce();
+  drivers.get(MIRABOX_293_MODEL.id)!.emit('disconnect');
+  await flush();
+  assert.equal(resets, 1, 'discovery reset requested for the lost extra');
+});
+
 await test("C5. switchMode('mock') tears down all scanned docks", async () => {
   const { driverManager, identities, serversByIndex, present } = setupCoord();
   present.add(DEFAULT_MODEL.id);

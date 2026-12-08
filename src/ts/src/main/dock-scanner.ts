@@ -47,6 +47,8 @@ export class DockScanner {
    *  stale and closes what it opened instead of registering it. */
   private generation = 0;
   private creating: Promise<void> | null = null;
+  /** Paths whose failed open was already warned about, so retries stay quiet. */
+  private readonly openFailed = new Set<string>();
 
   constructor(deps: DockScannerDeps) {
     this.deps = deps;
@@ -233,7 +235,7 @@ export class DockScanner {
       }
       // Present but unopenable — park the worker alive (do NOT terminate) and
       // let a later scan retry open() on the same instance.
-      log('debug', 'coord', `${model.id} extra open failed: ${(e as Error).message}`);
+      this.logOpenFailure(model.id, hidPath, e as Error);
       this.deps.pool.park(model.id, driver);
       return;
     }
@@ -332,12 +334,20 @@ export class DockScanner {
     }
   }
 
+  private logOpenFailure(modelId: string, hidPath: string, e: Error): void {
+    const level = this.openFailed.has(hidPath) ? 'debug' : 'warn';
+    this.openFailed.add(hidPath);
+    log(level, 'coord', `${modelId} extra open failed: ${e.message}`);
+  }
+
   /** Disconnect-driven teardown: the physical unit went away. Free the index so a
    *  new unit can reuse it. */
   private async teardownDock(index: number): Promise<void> {
     const dock = this.deps.docks.get(index);
     const unit = this.units.get(index);
     if (!dock || !unit) return;
+    // Same as the primary: without a re-init a replugged unit can stay invisible.
+    this.deps.discovery.requestReset();
     this.forget(index);
     await dock.stop().catch((err: unknown) => {
       log('warn', 'coord', `dock ${index} stop failed: ${(err as Error).message}`);
