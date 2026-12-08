@@ -1088,6 +1088,22 @@ await test('C4c. a unit lost while the app is attached keeps its dock and takes 
   assert.equal(dock.server.stopCalls, 1, 'turning multi-deck off still stops it');
 });
 
+await test('C4d. a paired unit lost while the app is away (locked Mac) keeps its dock', async () => {
+  const { usb, driverManager, serversByIndex, drivers, present } = setupCoord(2);
+  usb.discovery.serial = (path) => (path.includes('293') ? 'SN293' : null);
+  present.add(DEFAULT_MODEL.id);
+  present.add(MIRABOX_293_MODEL.id);
+  await driverManager.tryRealConnect();
+  await driverManager.__scanOnce();
+  Object.assign(driverManager.dock(1)!, { pairedBefore: () => true });
+
+  drivers.get(MIRABOX_293_MODEL.id)!.emit('disconnect');
+  await flush();
+  assert.equal(serversByIndex.get(1)!.server.stopCalls, 0, 'servers stay up for the app');
+
+  await driverManager.setMultiDeck(false, 1);
+});
+
 await test("C5. switchMode('mock') tears down all scanned docks", async () => {
   const { driverManager, identities, serversByIndex, present } = setupCoord();
   present.add(DEFAULT_MODEL.id);

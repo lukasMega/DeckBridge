@@ -49,8 +49,8 @@ export class DockScanner {
    *  stale and closes what it opened instead of registering it. */
   private generation = 0;
   private creating: Promise<void> | null = null;
-  /** Docks whose unit dropped while the app was attached, by index → device key. The app
-   *  does not come back to a network dock that closed, so the CORA pair stays up.
+  /** Paired docks whose unit dropped, by index → device key. The app does not come back to
+   *  a network dock that closed, so the CORA pair stays up.
    *  ponytail: held until restart or multi-deck off; add a timeout if a slot must be reused. */
   private readonly held = new Map<number, string>();
   /** Paths whose failed open was already warned about, so retries stay quiet. */
@@ -383,12 +383,14 @@ export class DockScanner {
     return true;
   }
 
-  /** The physical unit went away: wait for it if the app is attached, else tear down. */
+  /** The physical unit went away: wait for it if the app knows the dock, else tear down.
+   *  The app detaches while the computer is locked or asleep, so "paired before" counts. */
   private async onUnitLost(index: number): Promise<void> {
     const dock = this.deps.docks.get(index);
     const unit = this.units.get(index);
     if (!dock || !unit) return;
-    if (unit.key === null || !dock.cora.childHasClient) return this.teardownDock(index);
+    if (unit.key === null || !(dock.cora.childHasClient || dock.pairedBefore()))
+      return this.teardownDock(index);
     this.deps.discovery.requestReset();
     this.held.set(index, unit.key);
     this.units.delete(index);
