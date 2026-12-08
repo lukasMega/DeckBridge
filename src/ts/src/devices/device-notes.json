@@ -352,6 +352,17 @@
         "teras/keydeck driver/devices/StreamDock-N4-0x1007.json"
       ]
     },
+    "mirabox-n3": {
+      "tested": { "status": true, "platform": "macOS", "date": "2026-12-08" },
+      "summary": "Mirabox N3 (VID 0x6603, PID 0x1003): six 64×64 LCD keys, three plain buttons and three pushable knobs on the AKP05 CRT wire, paired as a Stream Deck +.",
+      "alsoSoldAs": [],
+      "quirks": [
+        "The six LCD keys fill the left three Stream Deck + columns. The two buttons on input codes 0x25 and 0x30 are the screenless fourth column (top, bottom); the button on 0x31 is dial 4's press. Knobs are dials 1-3 (left, middle, right).",
+        "Image ids equal the input codes 1-6 and keys are rotated 90°.",
+        "Only PID 0x1003 is registered. In opendeck-akp03 the 6602:1000 and 6602:1002 N3 variants use protocol 2 (60×60 keys); 6603:1002 is protocol 3 like this one but has no owner report yet."
+      ],
+      "sources": ["4ndv/opendeck-akp03 src/mappings.rs, src/inputs.rs, src/device.rs (facts only)"]
+    },
     "mirabox-n4-pro": {
       "tested": { "status": false },
       "summary": "Mirabox N4 Pro (VID 0x5548, PID 0x1008): AKP05-family deck with RGB LEDs, registered as a clone of the AKP05E.",

@@ -1,13 +1,14 @@
 import type { HidapiSymbols } from '../../ffi/hidapi.js';
 import { HidDeviceBase } from '../hid-device-base.js';
 import { debug, error, info } from '../../shared/logger.js';
-import type { DeviceModel } from '../driver.js';
+import type { DeviceInputCodes, DeviceModel } from '../driver.js';
 import type { DialEvent, KeyEvent, KeyState, TouchInputEvent } from '../../shared/types.js';
 import { DEFAULT_BRIGHTNESS } from '../../shared/types.js';
 import { parseAckReport } from '../mirabox/protocol.js';
 import { jpegSize } from '../jpeg-size.js';
 import {
   AKP05_CLEAR_ALL,
+  AKP05_INPUT_CODES,
   buildBat,
   buildCle,
   buildConnect,
@@ -29,22 +30,9 @@ const KEEP_ALIVE_INTERVAL_MS = 10_000;
 const FIRMWARE_REPORT_ID = 0x01;
 const FIRMWARE_REPORT_SIZE = 20;
 
-// Input classification. Key codes are 1-based and row-ordered (1-10). Encoder codes
-// come through the same ACK report (byte 9 = code, byte 10 = stateByte) — the tables
-// below are the hardware-verified values from `mise run akp05-capture`, recorded in
-// devices/device-notes.json.
-const KEY_CODE_MIN = 0x01;
-const KEY_CODE_MAX = 0x0a;
-/** Encoder press codes, left-to-right. stateByte 0x01 = down; the firmware sends no
- *  release report, so the driver synthesizes the up (a latched press never re-fires). */
-const ENCODER_PRESS_CODES: readonly number[] = [0x37, 0x35, 0x33, 0x36];
-/** Encoder rotate codes, left-to-right: [ccw, cw] per encoder. stateByte is always 0. */
-const ENCODER_ROTATE_CODES: readonly (readonly [number, number])[] = [
-  [0xa0, 0xa1],
-  [0x50, 0x51],
-  [0x90, 0x91],
-  [0x70, 0x71],
-];
+// Input classification. Every code comes through the same ACK report (byte 9 = code,
+// byte 10 = stateByte); which code is which control is per model (model.inputCodes,
+// default AKP05_INPUT_CODES in akp05-protocol.ts).
 
 /** Touch-strip swipe codes. The AKP05E 4-segment strip reports left/right swipes
  *  as single-direction events (no coordinates). Synthesized to span the full
@@ -70,9 +58,12 @@ const BLACK_STRIP_JPEG = Buffer.from(
 
 /** The encoder index + signed delta for a rotate code, or null when `code` is not
  *  a rotate code. delta +1 = clockwise, -1 = counter-clockwise. */
-function encoderRotateDelta(code: number): { index: number; delta: number } | null {
-  for (let i = 0; i < ENCODER_ROTATE_CODES.length; i++) {
-    const pair = ENCODER_ROTATE_CODES[i]!;
+function encoderRotateDelta(
+  code: number,
+  rotateCodes: DeviceInputCodes['encoderRotate'],
+): { index: number; delta: number } | null {
+  for (let i = 0; i < rotateCodes.length; i++) {
+    const pair = rotateCodes[i]!;
     if (code === pair[0]) return { index: i, delta: -1 };
     if (code === pair[1]) return { index: i, delta: 1 };
   }
@@ -147,12 +138,13 @@ export class Akp05Driver extends HidDeviceBase {
   }
 
   private classifyInput(code: number, stateByte: number): void {
-    if (code >= KEY_CODE_MIN && code <= KEY_CODE_MAX) {
+    const codes = this.model.inputCodes ?? AKP05_INPUT_CODES;
+    if (codes.keys.includes(code)) {
       const state: KeyState = stateByte === 0x01 ? 'down' : 'up';
       this.emit('key', { keyIndex: code, state } satisfies KeyEvent);
       return;
     }
-    const pressIndex = ENCODER_PRESS_CODES.indexOf(code);
+    const pressIndex = codes.encoderPress.indexOf(code);
     if (pressIndex >= 0) {
       // A release report from other firmware would double-fire the synthesized pair.
       if (stateByte !== 0x01) return;
@@ -160,7 +152,7 @@ export class Akp05Driver extends HidDeviceBase {
       this.emit('dial', { index: pressIndex, kind: 'press', state: 'up' } satisfies DialEvent);
       return;
     }
-    const rotate = encoderRotateDelta(code);
+    const rotate = encoderRotateDelta(code, codes.encoderRotate);
     if (rotate) {
       this.emit('dial', {
         index: rotate.index,

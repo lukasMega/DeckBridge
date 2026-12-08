@@ -28,13 +28,15 @@ const BUDGETS = {
   // Stale-icon badge corner + stale flag through the worker (2026-11-22): measured 68,639 + 1%.
   // Mirabox 293 gen 1 model (2026-11-23): measured 69,508 + 1%.
   // Stream stats + DECKBRIDGE_DRAIN_INPUT (#292, 2026-11-26): measured 70,583 + 1%.
-  'hid-worker': 71_289,
+  // Mirabox N3 model + per-model AKP05 input codes (2026-12-08): measured 71,944 + 1%.
+  'hid-worker': 72_663,
   // upHere 293V3 (2026-10-22), K1 Pro 0x5548 clone (2026-11-06), Ulanzi D200 (2026-11-13):
   // the registry grows the scan worker; measured + 1%. D200 info window model data
   // (2026-11-18): measured 12,272 + 1%.
   // Mirabox 293 gen 1 model (2026-11-23): measured 12,609 + 1%.
   // Mars Gaming MSD-ONE Rev 2 model (2026-12-02): measured 12,972 + 1%.
-  'hid-scan-worker': 13_102,
+  // Mirabox N3 model (2026-12-08): measured 13,834 + 1%.
+  'hid-scan-worker': 13_972,
   'plugin-worker': 2_733,
   // Extension worker: worker-side reply cap (2026-10-11); measured size + 1% headroom.
   'extension-worker': 1_206,

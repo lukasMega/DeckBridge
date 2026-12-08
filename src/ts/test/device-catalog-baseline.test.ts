@@ -473,6 +473,7 @@ test('DEVICE_MODELS order and CORA_PROFILES ids are unchanged', () => {
       'mirabox-k1pro-5548',
       'uphere-293v3',
       'mirabox-293-gen1',
+      'mirabox-n3',
     ],
   );
   assert.deepEqual(
@@ -522,7 +523,8 @@ test('the AKP05 pair differ only by id and product id', () => {
 test('every AKP05 clone differs from AKP05E only by identity', () => {
   const base = project(findModelById('ajazz-akp05e')!);
   const clones = DEVICE_MODELS.filter(
-    (m) => m.protocol === 'ajazz-akp05' && m.id !== 'ajazz-akp05e',
+    // mirabox-n3 shares the wire framing but not the layout, so it is not a clone.
+    (m) => m.protocol === 'ajazz-akp05' && !['ajazz-akp05e', 'mirabox-n3'].includes(m.id),
   );
   assert.equal(clones.length, 13);
   for (const m of clones) {

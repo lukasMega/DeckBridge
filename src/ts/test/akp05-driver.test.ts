@@ -41,7 +41,7 @@ class TestDriver extends Akp05Driver {
 
 test('the driver constructs for every ajazz-akp05 model', () => {
   const models = DEVICE_MODELS.filter((m) => m.protocol === 'ajazz-akp05');
-  assert.equal(models.length, 14);
+  assert.equal(models.length, 15);
   for (const m of models) assert.ok(new Akp05Driver(m), m.id);
 });
 

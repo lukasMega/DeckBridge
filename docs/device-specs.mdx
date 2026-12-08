@@ -3664,3 +3664,181 @@ capabilities: {
 ```
 
 **Derived from:** MiraboxSpace StreamDock-Device-SDK · rigor789/mirabox-streamdock-node · applearon/libtransport-decomp · kebot/mirabox-ts
+
+### Mirabox N3 \{#mirabox-n3}
+
+`mirabox-n3` · `ajazz-akp05` · ✓ tested (macOS, 2026-12-08) · [compare entry](./devices.mdx#mirabox-n3)
+
+```text
+stream-deck-plus index → wire image id  (4×2, row-major)
+
+   0   1   2   3       1   2   3  -1
+   4   5   6   7       4   5   6  -1
+```
+
+```js
+keyMap: {
+  "coraToWireImage": [
+    1,
+    2,
+    3,
+    -1,
+    4,
+    5,
+    6,
+    -1
+  ],
+  "wireInputToCora": [
+    -1,
+    0,
+    1,
+    2,
+    4,
+    5,
+    6,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    3,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    7
+  ]
+}
+cora: {
+  "productId": 0x0084,
+  "advertiseAs": "stream-deck-plus",
+  "usePhysicalIdentity": false,
+  "emulations": {
+    "stream-deck-plus": {
+      "image": {
+        "format": "jpeg",
+        "width": 64,
+        "height": 64,
+        "rotate": 90,
+        "flipH": false,
+        "flipV": false,
+        "colorMode": "rgb",
+        "maxBytes": 65535,
+        "quality": 0.9,
+        "resizeFilter": "lanczos3",
+        "transform": "sidecar"
+      },
+      "keyMap": {
+        "coraToWireImage": [
+          1,
+          2,
+          3,
+          -1,
+          4,
+          5,
+          6,
+          -1
+        ],
+        "wireInputToCora": [
+          -1,
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          3,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          7
+        ]
+      }
+    }
+  }
+}
+splash: null
+capabilities: {
+  "batchImageTransfers": {
+    "configured": null,
+    "effective": false
+  },
+  "widgetDisplays": [],
+  "touchStripDisplay": null,
+  "extraKeyInputs": null,
+  "emulations": [
+    "stream-deck-plus"
+  ],
+  "defaultAdvertiseAs": "stream-deck-plus"
+}
+```
+
+**Derived from:** 4ndv/opendeck-akp03 src/mappings.rs, src/inputs.rs, src/device.rs (facts only)

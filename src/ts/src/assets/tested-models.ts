@@ -12,4 +12,5 @@ export const TESTED_MODEL_IDS: readonly string[] = [
   'fifine-d6-rev2',
   'ulanzi-d200',
   'mirabox-293-gen1',
+  'mirabox-n3',
 ];

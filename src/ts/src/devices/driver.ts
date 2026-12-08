@@ -230,6 +230,18 @@ export interface ChildGeometry {
   touchHeight?: number;
 }
 
+/** Input codes (ACK report byte 9) an `ajazz-akp05` driver classifies. Boards on the same
+ *  CRT wire with a different control layout (Mirabox N3) differ only here. Omitted =
+ *  the AKP05 table (AKP05_INPUT_CODES in ajazz/akp05-protocol.ts). */
+export interface DeviceInputCodes {
+  /** Codes reported as keys; the raw code goes on to keyMap.wireInputToCora. */
+  keys: readonly number[];
+  /** Encoder press codes, by dial index. Down-only: the driver synthesizes the up. */
+  encoderPress: readonly number[];
+  /** Encoder rotate codes, by dial index: [counter-clockwise, clockwise]. */
+  encoderRotate: readonly (readonly [number, number])[];
+}
+
 export interface DeviceModel {
   id: DeviceModelId;
   vendor: DeviceVendor;
@@ -261,6 +273,8 @@ export interface DeviceModel {
   /** Hardware screen-off. Set only after the HAN hardware spike passes on that model
    *  (.claude/plans/2026-09-30_standby-burn-in-care.md, Task 0 item 4); not tunable. */
   sleep?: 'mirabox-han';
+  /** `ajazz-akp05` only: input-code tables when they differ from the AKP05's. */
+  inputCodes?: DeviceInputCodes;
 }
 
 /** The widget displays that are touch-strip zones: every one but a standalone window. */
