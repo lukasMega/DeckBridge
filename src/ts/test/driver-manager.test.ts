@@ -1063,6 +1063,31 @@ await test('C4b. extra driver disconnect re-inits discovery so a replug is seen 
   assert.equal(resets, 1, 'discovery reset requested for the lost extra');
 });
 
+await test('C4c. a unit lost while the app is attached keeps its dock and takes it back', async () => {
+  const { usb, driverManager, identities, serversByIndex, drivers, driversByPath, present } =
+    setupCoord(2);
+  usb.discovery.serial = (path) => (path.includes('293') ? 'SN293' : null);
+  present.add(DEFAULT_MODEL.id);
+  present.add(MIRABOX_293_MODEL.id);
+  await driverManager.tryRealConnect();
+  await driverManager.__scanOnce();
+  const dock = serversByIndex.get(1)!;
+  dock.childServer.hasClient = true;
+
+  const lost = drivers.get(MIRABOX_293_MODEL.id)!;
+  lost.emit('disconnect');
+  await flush();
+  assert.equal(dock.server.stopCalls, 0, 'servers stay up for the app');
+
+  await driverManager.__scanOnce();
+  assert.equal(identities.length, 1, 'no second dock for the returning unit');
+  assert.ok(driversByPath.get(`hid:${MIRABOX_293_MODEL.id}`) !== lost, 'a new driver opened');
+  assert.equal(driverManager.getDockStatuses().length, 2, 'both docks listed');
+
+  await driverManager.setMultiDeck(false, 1);
+  assert.equal(dock.server.stopCalls, 1, 'turning multi-deck off still stops it');
+});
+
 await test("C5. switchMode('mock') tears down all scanned docks", async () => {
   const { driverManager, identities, serversByIndex, present } = setupCoord();
   present.add(DEFAULT_MODEL.id);
