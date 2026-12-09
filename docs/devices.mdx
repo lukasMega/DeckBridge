@@ -93,6 +93,7 @@ Dedicated 1024-byte CRT protocol: ten JPEG keys (CRT BAT uploads committed with 
 | [Streonor S10 Pro](#streonor-s10-pro) | streonor | `0x1500:0x3007` | 10 (5×2) | 112×112 | JPEG | 2 | — untested |
 | [AJAZZ AKP05E Pro](#ajazz-akp05e-pro) | ajazz | `0x0300:0x3013` | 10 (5×2) | 112×112 | JPEG | 2 | — untested |
 | [AJAZZ AKP05CN Pro](#ajazz-akp05cn-pro) | ajazz | `0x0300:0x3014` | 10 (5×2) | 112×112 | JPEG | 2 | — untested |
+| [Mirabox N3](#mirabox-n3) | mirabox | `0x6603:0x1003` | 6 (3×2) | 64×64 | JPEG | — | ✓ tested (macOS, 2026-12-08) |
 
 </div>
 
@@ -758,3 +759,21 @@ The original 5×3 Stream Dock 293 (VID 0x5500, PID 0x1001). Speaks the v3 CRT co
 - Same PID as the N4 (VID 0x6602) and MSD-TWO (VID 0x0b00), but different VIDs and protocols.
 
 [Full spec →](./device-specs.mdx#mirabox-293-gen1)
+
+### Mirabox N3 \{#mirabox-n3}
+
+Mirabox N3 (VID 0x6603, PID 0x1003): six 64×64 LCD keys, three plain buttons and three pushable knobs on the AKP05 CRT wire, paired as a Stream Deck +.
+
+|  |  |
+|---|---|
+| **USB** | `0x6603`:`0x1003` |
+| **Keys** | 6 (3×2) |
+| **Panel** | 64×64 JPEG |
+| **Protocol** | `ajazz-akp05` |
+| **Tested** | ✓ tested (macOS, 2026-12-08) |
+
+- The six LCD keys fill the left three Stream Deck + columns. The two buttons on input codes 0x25 and 0x30 are the screenless fourth column (top, bottom); the button on 0x31 is dial 4's press. Knobs are dials 1-3 (left, middle, right).
+- Image ids equal the input codes 1-6 and keys are rotated 90°.
+- Only PID 0x1003 is registered. In opendeck-akp03 the 6602:1000 and 6602:1002 N3 variants use protocol 2 (60×60 keys); 6603:1002 is protocol 3 like this one but has no owner report yet.
+
+[Full spec →](./device-specs.mdx#mirabox-n3)

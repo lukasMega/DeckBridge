@@ -126,3 +126,6 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="1200", ATTRS{idProduct}=="2012", TAG+="uacc
 
 # Mirabox 293 (gen 1) (vendor 0x5500)
 KERNEL=="hidraw*", ATTRS{idVendor}=="5500", ATTRS{idProduct}=="1001", TAG+="uaccess", MODE="0660", GROUP="plugdev"
+
+# Mirabox N3 (vendor 0x6603)
+KERNEL=="hidraw*", ATTRS{idVendor}=="6603", ATTRS{idProduct}=="1003", TAG+="uaccess", MODE="0660", GROUP="plugdev"

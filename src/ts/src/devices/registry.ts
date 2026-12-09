@@ -13,6 +13,7 @@ import { UPHERE_293V3_MODEL } from './uphere/uphere-293v3.js';
 import { AKP153_V1_CLONE_MODELS } from './rebadge/akp153-v1-clones.js';
 import { AKP05_CLONE_MODELS } from './rebadge/akp05-clones.js';
 import { K1PRO_CLONE_MODELS } from './rebadge/k1pro-clones.js';
+import { MIRABOX_N3_MODEL } from './mirabox/mirabox-n3.js';
 import { STREAM_DECK_PLUS_MODEL } from './elgato/plus.js';
 import {
   AJAZZ_AKP153E_REV2_MODEL,
@@ -42,6 +43,7 @@ export const DEVICE_MODELS: DeviceModel[] = [
   ...K1PRO_CLONE_MODELS,
   UPHERE_293V3_MODEL,
   MIRABOX_293_GEN1_MODEL,
+  MIRABOX_N3_MODEL,
 ];
 
 /** Fallback model used when nothing is connected / before a real device is probed. */

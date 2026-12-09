@@ -1,3 +1,5 @@
+import type { DeviceInputCodes } from '../driver.js';
+
 const PACKET_SIZE = 1024;
 
 export const AKP05_COMMANDS = Object.freeze({
@@ -10,6 +12,19 @@ export const AKP05_COMMANDS = Object.freeze({
   STP: Object.freeze([0x53, 0x54, 0x50]),
   CONNECT: Object.freeze([0x43, 0x4f, 0x4e, 0x4e, 0x45, 0x43, 0x54]),
 });
+
+/** AKP05 input codes (hardware-verified via `mise run akp05-capture`, recorded in
+ *  devices/device-notes.json): keys 1-10 row-ordered, encoders left-to-right. */
+export const AKP05_INPUT_CODES: DeviceInputCodes = {
+  keys: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  encoderPress: [0x37, 0x35, 0x33, 0x36],
+  encoderRotate: [
+    [0xa0, 0xa1],
+    [0x50, 0x51],
+    [0x90, 0x91],
+    [0x70, 0x71],
+  ],
+};
 
 /** CLE key id that clears every key. */
 export const AKP05_CLEAR_ALL = 0xff;

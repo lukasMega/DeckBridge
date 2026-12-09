@@ -2049,7 +2049,10 @@ async function runMultiDockConfiguration(): Promise<void> {
           `${label}: touch-strip controls match device capabilities`,
         );
         check(
-          panel.querySelectorAll('.xkeys-knobs').length === (dock.encoderCount ? 1 : 0),
+          // Knob overrides live in the touch-strip section (strip modes switch them on),
+          // so a deck with knobs but no strip (Mirabox N3) has none.
+          panel.querySelectorAll('.xkeys-knobs').length ===
+            (dock.encoderCount && dock.widgetDisplays?.length ? 1 : 0),
           `${label}: knob controls match device capabilities`,
         );
         check(

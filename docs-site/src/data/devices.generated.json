@@ -2285,6 +2285,63 @@
           "packetSizeCandidates": "512 / 1024"
         }
       }
+    },
+    {
+      "id": "mirabox-n3",
+      "name": "Mirabox N3",
+      "family": "ajazz-akp05",
+      "tested": true,
+      "testedLabel": "✓ tested (macOS, 2026-12-08)",
+      "cells": {
+        "identity": {
+          "name": "Mirabox N3",
+          "id": "mirabox-n3",
+          "vendor": "mirabox",
+          "protocol": "ajazz-akp05",
+          "vid": "0x6603",
+          "pids": "0x1003",
+          "usagePage": "0xffa0",
+          "usage": "1",
+          "keyCount": "6",
+          "columns": "3",
+          "rows": "2",
+          "keyWidth": "64",
+          "keyHeight": "64"
+        },
+        "image": {
+          "name": "Mirabox N3",
+          "format": "jpeg",
+          "width": "64",
+          "height": "64",
+          "rotate": "90°",
+          "flipH": "no",
+          "flipV": "no",
+          "colorMode": "rgb",
+          "crop": "—",
+          "resizeMode": "—",
+          "padFill": "—",
+          "resizeFilter": "lanczos3",
+          "sharpen": "—",
+          "blur": "—",
+          "maxBytes": "65535",
+          "quality": "0.9",
+          "bmpPpm": "—",
+          "transform": "sidecar"
+        },
+        "wire": {
+          "name": "Mirabox N3",
+          "packetSize": "1024",
+          "inSize": "512",
+          "heartbeatMs": "—",
+          "synthesizeKeyUp": "—",
+          "sendStpAfterImage": "—",
+          "reportId": "0x00",
+          "chunkPadByte": "—",
+          "chunkDelayMs": "—",
+          "sharedSerial": "—",
+          "packetSizeCandidates": "—"
+        }
+      }
     }
   ],
   "homepageOrder": [
@@ -2341,6 +2398,11 @@
     {
       "id": "mirabox-293-gen1",
       "name": "Mirabox 293 (gen 1)",
+      "tested": true
+    },
+    {
+      "id": "mirabox-n3",
+      "name": "Mirabox N3",
       "tested": true
     },
     {

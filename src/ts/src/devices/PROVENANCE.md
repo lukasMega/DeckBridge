@@ -310,3 +310,33 @@ opendeck-akp05, the Mirabox SDK and VT-Ragnaros. opendeck-akp05 queries usage pa
 | `0x0b00:0x1005` | Mars MSD-ONE rev. 2      | v3            | `ajazz/akp153-rev2.ts`        |
 | `0x5500:0x1001` | Mirabox 293 (original)   | v3 CRT, 512 B | `mirabox/mirabox-293-gen1.ts` |
 | `0x6602:0x1001` | Mirabox N4 (not the 293) | AKP05         | `rebadge/akp05-clones.ts`     |
+
+---
+
+## Mirabox N3 (`mirabox/mirabox-n3.ts`)
+
+**Hardware-tested on macOS, 2026-12-08** (firmware `V25.293N3_E.01.004`). Registers
+`0x6603:0x1003` only. The starting values are facts read from `4ndv/opendeck-akp03` (`src/mappings.rs`, `src/inputs.rs`, `src/device.rs`);
+that plugin is GPL-3.0, so nothing was copied, only the facts restated:
+
+- usage page `0xffa0` / usage 1; mirajazz protocol version 3 for this PID (and
+  `6603:1002`); protocol-3 key images are JPEG 64×64 rotated 90°.
+- Input codes: LCD keys 1-6; plain buttons `0x25`, `0x30`, `0x31`; knob turns
+  `0x90/0x91` left, `0x50/0x51` middle, `0x60/0x61` right (first code = counter-clockwise);
+  knob presses `0x33` left, `0x35` middle, `0x34` right.
+- Image ids: opendeck-akp03 hands display positions 0-5 straight to mirajazz, which
+  numbers them from 1, so DeckBridge uses image id = input code.
+
+Driver: the AKP05 one (`protocol: 'ajazz-akp05'`). opendeck-akp03 and opendeck-akp05
+both drive their protocol-3 boards through the same mirajazz path, so the CRT framing
+(1024-byte packets, BAT/ULEND uploads, DIS/LIG/CONNECT keep-alive, ACK reports) is
+shared; only the control codes differ, carried by `DeviceModel.inputCodes`.
+
+Mapping onto the Stream Deck + grid: LCD keys → left three columns; the screenless fourth
+column takes buttons `0x25` (top) and `0x30` (bottom); button `0x31` → dial 4 press; knobs
+→ dials 1-3. On hardware the three plain buttons send `0x25`, `0x30`, `0x31` from left to
+right, the "middle" knob is the big one, and all turn directions match.
+
+The other opendeck-akp03 N3 ids are not registered: `6602:1000` and `6602:1002` run
+protocol 2 (60×60 keys, unproven on the AKP05 driver); `6603:1002` is protocol 3 like
+this one and could join `usbProductIds` once an owner confirms it.
