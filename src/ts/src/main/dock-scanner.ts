@@ -157,11 +157,11 @@ export class DockScanner {
 
       this.deps.onScanned();
       // Full pool still scans (above): the picker must see a third deck to offer it.
-      if (this.freeIndices.length === 0 && this.held.size === 0) return;
-      const pick = this.pickUnclaimedPath(currentRealDriver);
+      const full = this.freeIndices.length === 0;
+      if (full && this.held.size === 0) return;
+      // Full pool: only a held dock's returning unit has somewhere to go.
+      const pick = this.pickUnclaimedPath(currentRealDriver, full);
       if (!pick) return;
-      if (this.freeIndices.length === 0 && this.heldIndex(pick.model, pick.hidPath) === null)
-        return;
       this.createInFlight = true;
       try {
         this.creating = this.createDock(pick.model, pick.hidPath, this.generation);
@@ -182,6 +182,7 @@ export class DockScanner {
    *  that whole model rather than risk double-opening it. */
   private pickUnclaimedPath(
     realDriver: PrimaryUnit,
+    heldOnly: boolean,
   ): { model: DeviceModel; hidPath: string } | null {
     const primaryPath = realDriver.hidPath;
     const claimed = new Set<string>([...this.units.values()].map((u) => u.hidPath));
@@ -197,12 +198,18 @@ export class DockScanner {
       if (model.id === skipModelId) continue;
       for (const path of this.deps.discovery.paths(model)) {
         seen++;
-        if (claimed.has(path) || !this.deps.isUnitAllowed(model, path)) continue;
+        if (claimed.has(path) || !this.wanted(model, path, heldOnly)) continue;
         if (!pick || path < pick.hidPath) pick = { model, hidPath: path };
       }
     }
     log('debug', 'coord', `enumerate took ${Date.now() - t0}ms, ${seen} device interface(s)`);
     return pick;
+  }
+
+  /** Allowed by the deck choice; with `heldOnly`, also the unit of a held dock. */
+  private wanted(model: DeviceModel, hidPath: string, heldOnly: boolean): boolean {
+    if (!this.deps.isUnitAllowed(model, hidPath)) return false;
+    return !heldOnly || this.heldIndex(model, hidPath) !== null;
   }
 
   /** Teardown (or shutdown, or a mode switch) since `generation` was captured. */
