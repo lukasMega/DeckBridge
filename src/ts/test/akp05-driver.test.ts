@@ -1,9 +1,11 @@
 import assert from 'tjs:assert';
 import { Akp05Driver } from '../src/devices/ajazz/akp05-driver.js';
 import { AJAZZ_AKP05E_MODEL } from '../src/devices/ajazz/akp05e.js';
+import { MIRABOX_N3_MODEL } from '../src/devices/mirabox/mirabox-n3.js';
 import { DEVICE_MODELS, findModelById } from '../src/devices/registry.js';
 import { describePacket } from '../src/devices/ajazz/akp05-protocol.js';
 import { transformImageForDevice } from '../src/transform/translator.js';
+import type { DeviceModel } from '../src/devices/driver.js';
 import type { DialEvent, KeyEvent, TouchInputEvent } from '../src/shared/types.js';
 import { test, summaryExit } from './helpers/harness.js';
 import { SOLID_RED_16X16_JPEG } from './helpers/fixtures.js';
@@ -27,8 +29,8 @@ class TestDriver extends Akp05Driver {
   readonly dials: DialEvent[] = [];
   readonly touches: TouchInputEvent[] = [];
 
-  constructor() {
-    super(AJAZZ_AKP05E_MODEL);
+  constructor(model: DeviceModel = AJAZZ_AKP05E_MODEL) {
+    super(model);
     this.on('key', (e: KeyEvent) => this.keys.push(e));
     this.on('dial', (e: DialEvent) => this.dials.push(e));
     this.on('touch', (e: TouchInputEvent) => this.touches.push(e));
@@ -76,6 +78,24 @@ test('encoder press codes map left-to-right, each a down + synthesized up', () =
       { index, kind: 'press', state: 'up' },
     ]),
   );
+});
+
+test('Mirabox N3 classifies by its own inputCodes, not the AKP05 table', () => {
+  const d = new TestDriver(MIRABOX_N3_MODEL);
+  d.feed(0x25, 0x01); // plain button: a key
+  d.feed(0x31, 0x01); // plain button: dial 4 press
+  d.feed(0x34, 0x01); // right knob press
+  d.feed(0x61, 0x00); // right knob cw
+  d.feed(0x07, 0x01); // an AKP05 key code the N3 does not have
+  d.feed(0xa0, 0x00); // an AKP05 rotate code the N3 does not have
+  assert.deepEqual(d.keys, [{ keyIndex: 0x25, state: 'down' }]);
+  assert.deepEqual(d.dials, [
+    { index: 3, kind: 'press', state: 'down' },
+    { index: 3, kind: 'press', state: 'up' },
+    { index: 2, kind: 'press', state: 'down' },
+    { index: 2, kind: 'press', state: 'up' },
+    { index: 2, kind: 'rotate', delta: 1 },
+  ]);
 });
 
 test('encoder press with stateByte 0 is ignored (no double-fired pair)', () => {
