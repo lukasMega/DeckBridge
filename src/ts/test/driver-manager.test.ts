@@ -1125,6 +1125,23 @@ await test('C4e. a full pool still re-attaches a held unit when another unit sor
   assert.equal(driverManager.getDockStatuses().length, 2, 'held dock took its unit back');
 });
 
+await test("C4f. a 'reopen' tuning change rebuilds a held dock", async () => {
+  const { usb, driverManager, serversByIndex, drivers, present } = setupCoord(2);
+  usb.discovery.serial = (path) => (path.includes('293') ? 'SN293' : null);
+  present.add(DEFAULT_MODEL.id);
+  present.add(MIRABOX_293_MODEL.id);
+  await driverManager.tryRealConnect();
+  await driverManager.__scanOnce();
+  const dock = serversByIndex.get(1)!;
+  dock.childServer.hasClient = true;
+  drivers.get(MIRABOX_293_MODEL.id)!.emit('disconnect');
+  await flush();
+
+  await driverManager.reloadDeviceTuning(MIRABOX_293_MODEL.id, 'reopen');
+  assert.equal(dock.server.stopCalls, 1, 'held dock stopped so the next scan uses the new model');
+  assert.equal(driverManager.getDockStatuses().length, 1, 'held dock gone');
+});
+
 await test("C5. switchMode('mock') tears down all scanned docks", async () => {
   const { driverManager, identities, serversByIndex, present } = setupCoord();
   present.add(DEFAULT_MODEL.id);
