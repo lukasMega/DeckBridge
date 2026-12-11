@@ -327,7 +327,10 @@ test('N3 hardware sleep sends HAN, keeps only CONNECT, wakes with DIS and restor
   assert.deepEqual(d.keys, [{ keyIndex: 1, state: 'down' }]);
   internals.writeKeepAlive();
   d.setSleep(false);
-  assert.deepEqual(writes.map((p) => p.subarray(5, 8).toString()), ['HAN', 'CON', 'DIS', 'LIG']);
+  assert.deepEqual(
+    writes.map((p) => p.subarray(5, 8).toString()),
+    ['HAN', 'CON', 'DIS', 'LIG'],
+  );
   assert.equal(writes[3]![10], 37);
 });
 
