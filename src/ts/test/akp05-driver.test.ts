@@ -313,4 +313,30 @@ test('a failed write emits no stripWrite', () => {
   assert.equal(errors.length, 1, 'the failure surfaces as error instead');
 });
 
+test('N3 hardware sleep sends HAN, keeps only CONNECT, wakes with DIS and restores brightness', () => {
+  const d = new TestDriver(MIRABOX_N3_MODEL);
+  const writes: Buffer[] = [];
+  const internals = d as unknown as { write(packet: Buffer): void; writeKeepAlive(): void };
+  internals.write = (packet) => writes.push(packet);
+  d.setBrightness(37);
+  writes.length = 0;
+  d.setSleep(true);
+  d.feed(1, 0); // stale key-up must not wake the deck
+  assert.equal(d.keys.length, 0);
+  d.feed(1, 1);
+  assert.deepEqual(d.keys, [{ keyIndex: 1, state: 'down' }]);
+  internals.writeKeepAlive();
+  d.setSleep(false);
+  assert.deepEqual(writes.map((p) => p.subarray(5, 8).toString()), ['HAN', 'CON', 'DIS', 'LIG']);
+  assert.equal(writes[3]![10], 37);
+});
+
+test('unverified AKP05 devices do not enter hardware sleep', () => {
+  const d = new TestDriver();
+  const writes: Buffer[] = [];
+  (d as unknown as { write(packet: Buffer): void }).write = (packet) => writes.push(packet);
+  d.setSleep(true);
+  assert.equal(writes.length, 0);
+});
+
 summaryExit();

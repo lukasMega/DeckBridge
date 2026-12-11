@@ -39,6 +39,7 @@ export const N3_STREAM_DECK_PLUS_EMULATION = {
 
 export const MIRABOX_N3_MODEL: DeviceModel = {
   id: 'mirabox-n3',
+  sleep: 'mirabox-han',
   vendor: 'mirabox',
   protocol: 'ajazz-akp05',
   name: 'Mirabox N3',

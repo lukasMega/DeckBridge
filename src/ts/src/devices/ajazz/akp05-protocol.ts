@@ -5,6 +5,7 @@ const PACKET_SIZE = 1024;
 export const AKP05_COMMANDS = Object.freeze({
   VER: Object.freeze([0x56, 0x45, 0x52]),
   DIS: Object.freeze([0x44, 0x49, 0x53]),
+  HAN: Object.freeze([0x48, 0x41, 0x4e]),
   LIG: Object.freeze([0x4c, 0x49, 0x47]),
   CLE: Object.freeze([0x43, 0x4c, 0x45]),
   BAT: Object.freeze([0x42, 0x41, 0x54]),
@@ -66,6 +67,10 @@ export function buildUlend(): Buffer {
 
 // Wakes the panel. Without it the firmware stays silent over USB: no image
 // updates, no key reports. See docs/references.md (mirajazz `initialize()`).
+export function buildHan(): Buffer {
+  return buildPacket(AKP05_COMMANDS.HAN);
+}
+
 export function buildDis(): Buffer {
   return buildPacket(AKP05_COMMANDS.DIS);
 }
