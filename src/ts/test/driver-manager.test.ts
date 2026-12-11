@@ -1047,6 +1047,84 @@ await test('C4. extra driver disconnect frees its index; a third model reuses in
   assert.equal(identities[1]?.index, 1, 'freed index 1 is reused (lowest free wins)');
 });
 
+await test('C4b. extra driver disconnect re-inits discovery so a replug is seen again', async () => {
+  const { usb, driverManager, drivers, present } = setupCoord();
+  present.add(DEFAULT_MODEL.id);
+  present.add(MIRABOX_293_MODEL.id);
+  let resets = 0;
+  usb.discovery.requestReset = () => {
+    resets++;
+  };
+
+  await driverManager.tryRealConnect();
+  await driverManager.__scanOnce();
+  drivers.get(MIRABOX_293_MODEL.id)!.emit('disconnect');
+  await flush();
+  assert.equal(resets, 1, 'discovery reset requested for the lost extra');
+});
+
+await test('C4c. a unit lost while the app is attached keeps its dock and takes it back', async () => {
+  const { usb, driverManager, identities, serversByIndex, drivers, driversByPath, present } =
+    setupCoord(2);
+  usb.discovery.serial = (path) => (path.includes('293') ? 'SN293' : null);
+  present.add(DEFAULT_MODEL.id);
+  present.add(MIRABOX_293_MODEL.id);
+  await driverManager.tryRealConnect();
+  await driverManager.__scanOnce();
+  const dock = serversByIndex.get(1)!;
+  dock.childServer.hasClient = true;
+
+  const lost = drivers.get(MIRABOX_293_MODEL.id)!;
+  lost.emit('disconnect');
+  await flush();
+  assert.equal(dock.server.stopCalls, 0, 'servers stay up for the app');
+
+  await driverManager.__scanOnce();
+  assert.equal(identities.length, 1, 'no second dock for the returning unit');
+  assert.ok(driversByPath.get(`hid:${MIRABOX_293_MODEL.id}`) !== lost, 'a new driver opened');
+  assert.equal(driverManager.getDockStatuses().length, 2, 'both docks listed');
+
+  await driverManager.setMultiDeck(false, 1);
+  assert.equal(dock.server.stopCalls, 1, 'turning multi-deck off still stops it');
+});
+
+await test('C4d. a paired unit lost while the app is away (locked Mac) keeps its dock', async () => {
+  const { usb, driverManager, serversByIndex, drivers, present } = setupCoord(2);
+  usb.discovery.serial = (path) => (path.includes('293') ? 'SN293' : null);
+  present.add(DEFAULT_MODEL.id);
+  present.add(MIRABOX_293_MODEL.id);
+  await driverManager.tryRealConnect();
+  await driverManager.__scanOnce();
+  Object.assign(driverManager.dock(1)!, { pairedBefore: () => true });
+
+  drivers.get(MIRABOX_293_MODEL.id)!.emit('disconnect');
+  await flush();
+  assert.equal(serversByIndex.get(1)!.server.stopCalls, 0, 'servers stay up for the app');
+
+  await driverManager.setMultiDeck(false, 1);
+});
+
+await test('C4e. a full pool still re-attaches a held unit when another unit sorts first', async () => {
+  const { usb, driverManager, identities, serversByIndex, drivers, present, pathsByModel } =
+    setupCoord(2);
+  usb.discovery.serial = (path) => (path.includes('293') ? 'SN293' : 'SNK1');
+  present.add(DEFAULT_MODEL.id);
+  pathsByModel.set(MIRABOX_293_MODEL.id, ['hid:z-293']);
+  await driverManager.tryRealConnect();
+  await driverManager.__scanOnce();
+  const dock = serversByIndex.get(1)!;
+  dock.childServer.hasClient = true;
+
+  drivers.get(MIRABOX_293_MODEL.id)!.emit('disconnect');
+  await flush();
+  // A third deck shows up with a lower path while the second is away.
+  pathsByModel.set(MIRABOX_K1PRO_MODEL.id, ['hid:a-k1pro']);
+  await driverManager.__scanOnce();
+  await driverManager.__scanOnce();
+  assert.equal(identities.length, 1, 'no dock for the third deck: the pool is full');
+  assert.equal(driverManager.getDockStatuses().length, 2, 'held dock took its unit back');
+});
+
 await test("C5. switchMode('mock') tears down all scanned docks", async () => {
   const { driverManager, identities, serversByIndex, present } = setupCoord();
   present.add(DEFAULT_MODEL.id);

@@ -158,7 +158,7 @@ Every dock needs its **own IP address** in the Elgato app: see [one dock per IP 
 <summary>Advanced: choosing decks, unplugging, single instance</summary>
 
 - **Choosing decks** — DeckBridge detects up to four decks and lists them under **Settings → Multiple decks**. Tick at most two to run. The choice is stored as `"activeDecks"`. With no choice, the first two found run.
-- **Unplugging** — an unplugged extra deck loses its card and gets it back when replugged. Turning the setting off disconnects the second deck but keeps its settings.
+- **Unplugging** — an unplugged extra deck loses its card and gets it back when replugged. If the Elgato app has paired it, its network dock stays open meanwhile, so the app resumes without pairing again. Turning the setting off disconnects the second deck but keeps its settings.
 - **One instance** — a second DeckBridge exits with "DeckBridge is already running". The first one holds loopback TCP port 44659 as a lock.
 
 </details>

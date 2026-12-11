@@ -86,6 +86,8 @@ export class Dock {
   private readonly wideStats: WideKeyStats;
   /** Page-following side-key layouts: which saved Elgato page the deck shows. */
   readonly pages: DockPages;
+  /** The app has paired this deck at some point; it may be away right now. */
+  readonly pairedBefore = (): boolean => !!this.identityPrefs()?.entry()?.pairedAt;
   private resendTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
   /** Click-to-press releases still pending, by key: one virtual press per key at a time. */
@@ -139,7 +141,7 @@ export class Dock {
       mirror: this.hooks.image,
       widgets: () => this.widgets,
       settings: () => this.prefs().standby(),
-      pairedBefore: () => !!this.identityPrefs()?.entry()?.pairedAt,
+      pairedBefore: this.pairedBefore,
       cora: this.cora,
       changed: () => this.changed(),
       clock: opts.standbyClock,

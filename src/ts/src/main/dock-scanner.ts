@@ -18,6 +18,8 @@ import type { DockScannerDeps, PrimaryUnit } from './dock-scanner-deps.js';
 interface ScannedUnit {
   hidPath: string;
   driver: WorkerHidDriver;
+  /** Device key that survives a replug; null when the unit reports no serial. */
+  key: string | null;
 }
 
 // Index 0 is the primary dock, so scanned docks draw from 1..maxDocks-1 — an empty pool
@@ -47,6 +49,12 @@ export class DockScanner {
    *  stale and closes what it opened instead of registering it. */
   private generation = 0;
   private creating: Promise<void> | null = null;
+  /** Paired docks whose unit dropped, by index → device key. The app does not come back to
+   *  a network dock that closed, so the CORA pair stays up.
+   *  ponytail: held until restart or multi-deck off; add a timeout if a slot must be reused. */
+  private readonly held = new Map<number, string>();
+  /** Paths whose failed open was already warned about, so retries stay quiet. */
+  private readonly openFailed = new Set<string>();
 
   constructor(deps: DockScannerDeps) {
     this.deps = deps;
@@ -79,8 +87,8 @@ export class DockScanner {
       // Teardown BEFORE the timer sync, so no tick can race an in-flight create.
       await this.stopScannedDocks();
     } else {
-      const held = new Set(this.units.keys());
-      this.freeIndices = freshIndexPool(next, this.reserved).filter((i) => !held.has(i));
+      const taken = new Set(this.dockedIndices());
+      this.freeIndices = freshIndexPool(next, this.reserved).filter((i) => !taken.has(i));
     }
     this.syncTimer();
     log('info', 'coord', `dock cap: ${next}`);
@@ -89,14 +97,16 @@ export class DockScanner {
   /** Keep scanned docks off `index` (a dock registered from outside). Throws if a USB unit
    *  already holds it. */
   reserveIndex(index: number): void {
-    if (this.units.has(index)) throw new Error(`dock index ${index} is held by a USB unit`);
+    if (this.units.has(index) || this.held.has(index))
+      throw new Error(`dock index ${index} is held by a USB unit`);
     this.reserved.add(index);
     this.freeIndices = this.freeIndices.filter((i) => i !== index);
   }
 
   unreserveIndex(index: number): void {
     if (!this.reserved.delete(index)) return;
-    if (index < this.maxDocks && index > 0 && !this.units.has(index)) this.releaseIndex(index);
+    const free = !this.dockedIndices().includes(index);
+    if (index < this.maxDocks && index > 0 && free) this.releaseIndex(index);
   }
 
   /** The timer runs only when app.ts wants scanning AND a second dock is allowed
@@ -147,8 +157,10 @@ export class DockScanner {
 
       this.deps.onScanned();
       // Full pool still scans (above): the picker must see a third deck to offer it.
-      if (this.freeIndices.length === 0) return;
-      const pick = this.pickUnclaimedPath(currentRealDriver);
+      const full = this.freeIndices.length === 0;
+      if (full && this.held.size === 0) return;
+      // Full pool: only a held dock's returning unit has somewhere to go.
+      const pick = this.pickUnclaimedPath(currentRealDriver, full);
       if (!pick) return;
       this.createInFlight = true;
       try {
@@ -170,6 +182,7 @@ export class DockScanner {
    *  that whole model rather than risk double-opening it. */
   private pickUnclaimedPath(
     realDriver: PrimaryUnit,
+    heldOnly: boolean,
   ): { model: DeviceModel; hidPath: string } | null {
     const primaryPath = realDriver.hidPath;
     const claimed = new Set<string>([...this.units.values()].map((u) => u.hidPath));
@@ -185,12 +198,18 @@ export class DockScanner {
       if (model.id === skipModelId) continue;
       for (const path of this.deps.discovery.paths(model)) {
         seen++;
-        if (claimed.has(path) || !this.deps.isUnitAllowed(model, path)) continue;
+        if (claimed.has(path) || !this.wanted(model, path, heldOnly)) continue;
         if (!pick || path < pick.hidPath) pick = { model, hidPath: path };
       }
     }
     log('debug', 'coord', `enumerate took ${Date.now() - t0}ms, ${seen} device interface(s)`);
     return pick;
+  }
+
+  /** Allowed by the deck choice; with `heldOnly`, also the unit of a held dock. */
+  private wanted(model: DeviceModel, hidPath: string, heldOnly: boolean): boolean {
+    if (!this.deps.isUnitAllowed(model, hidPath)) return false;
+    return !heldOnly || this.heldIndex(model, hidPath) !== null;
   }
 
   /** Teardown (or shutdown, or a mode switch) since `generation` was captured. */
@@ -223,25 +242,9 @@ export class DockScanner {
     const { driver, fresh } = this.deps.pool.acquire(model, override);
     if (!fresh) driver.removeAllListeners();
 
-    try {
-      await driver.open(hidPath);
-    } catch (e) {
-      // Torn down meanwhile: the pool may already be closed, so close, don't park.
-      if (this.stale(generation)) {
-        await closeDriver(driver);
-        return;
-      }
-      // Present but unopenable — park the worker alive (do NOT terminate) and
-      // let a later scan retry open() on the same instance.
-      log('debug', 'coord', `${model.id} extra open failed: ${(e as Error).message}`);
-      this.deps.pool.park(model.id, driver);
-      return;
-    }
+    if (!(await this.openUnit(driver, model, hidPath, generation))) return;
 
-    if (this.stale(generation)) {
-      await closeDriver(driver);
-      return;
-    }
+    if (this.reattach(model, hidPath, driver)) return;
 
     // Re-check after the open() await: setMaxDocks(1) during it already ran
     // stopScannedDocks(), so inserting this session now would orphan a dock
@@ -295,11 +298,11 @@ export class DockScanner {
       hooks: {
         ...this.deps.dockHooks(index),
         disconnect: () => {
-          void this.teardownDock(index);
+          void this.onUnitLost(index);
         },
       },
     });
-    this.units.set(index, { hidPath, driver });
+    this.units.set(index, { hidPath, driver, key: serial === null ? null : deviceKey });
     this.deps.docks.set(index, dock);
 
     try {
@@ -332,23 +335,101 @@ export class DockScanner {
     }
   }
 
-  /** Disconnect-driven teardown: the physical unit went away. Free the index so a
-   *  new unit can reuse it. */
-  private async teardownDock(index: number): Promise<void> {
+  private logOpenFailure(modelId: string, hidPath: string, e: Error): void {
+    const level = this.openFailed.has(hidPath) ? 'debug' : 'warn';
+    this.openFailed.add(hidPath);
+    log(level, 'coord', `${modelId} extra open failed: ${e.message}`);
+  }
+
+  /** Open the worker on `hidPath`. False when there is nothing to dock: the worker was
+   *  parked for a retry, or closed because a teardown overtook the open. */
+  private async openUnit(
+    driver: WorkerHidDriver,
+    model: DeviceModel,
+    hidPath: string,
+    generation: number,
+  ): Promise<boolean> {
+    try {
+      await driver.open(hidPath);
+    } catch (e) {
+      // Torn down meanwhile: the pool may already be closed, so close, don't park.
+      if (this.stale(generation)) {
+        await closeDriver(driver);
+        return false;
+      }
+      // Present but unopenable — park the worker alive (do NOT terminate) and
+      // let a later scan retry open() on the same instance.
+      this.logOpenFailure(model.id, hidPath, e as Error);
+      this.deps.pool.park(model.id, driver);
+      return false;
+    }
+
+    if (this.stale(generation)) {
+      await closeDriver(driver);
+      return false;
+    }
+    return true;
+  }
+
+  private heldIndex(model: DeviceModel, hidPath: string): number | null {
+    const serial = this.deps.discovery.serial(hidPath);
+    const key = deviceKeyFor(hidPath, serial, sharedSerialModelId(model));
+    return [...this.held].find(([, held]) => held === key)?.[0] ?? null;
+  }
+
+  /** Give a replugged unit back to the dock that waited for it. */
+  private reattach(model: DeviceModel, hidPath: string, driver: WorkerHidDriver): boolean {
+    const index = this.heldIndex(model, hidPath);
+    const dock = index === null ? undefined : this.deps.docks.get(index);
+    if (index === null || !dock) return false;
+    this.units.set(index, { hidPath, driver, key: this.held.get(index) ?? null });
+    this.held.delete(index);
+    dock.attach(driver);
+    log('info', 'coord', `dock back: ${model.name} idx=${index}`);
+    this.deps.onChanged();
+    return true;
+  }
+
+  /** The physical unit went away: wait for it if the app knows the dock, else tear down.
+   *  The app detaches while the computer is locked or asleep, so "paired before" counts. */
+  private async onUnitLost(index: number): Promise<void> {
     const dock = this.deps.docks.get(index);
     const unit = this.units.get(index);
     if (!dock || !unit) return;
+    if (unit.key === null || !(dock.cora.childHasClient || dock.pairedBefore()))
+      return this.teardownDock(index);
+    this.deps.discovery.requestReset();
+    this.held.set(index, unit.key);
+    this.units.delete(index);
+    dock.detach();
+    log('info', 'coord', `dock waiting: ${unit.hidPath} idx=${index}`);
+    this.deps.onChanged();
+    await closeDriver(unit.driver);
+  }
+
+  private dockedIndices(): number[] {
+    return [...this.units.keys(), ...this.held.keys()];
+  }
+
+  /** Stop a dock and free its index so a new unit can reuse it. */
+  private async teardownDock(index: number): Promise<void> {
+    const dock = this.deps.docks.get(index);
+    const unit = this.units.get(index);
+    if (!dock || !this.dockedIndices().includes(index)) return;
+    // Same as the primary: without a re-init a replugged unit can stay invisible.
+    this.deps.discovery.requestReset();
     this.forget(index);
     await dock.stop().catch((err: unknown) => {
       log('warn', 'coord', `dock ${index} stop failed: ${(err as Error).message}`);
     });
-    log('info', 'coord', `dock down: ${unit.hidPath} idx=${index}`);
+    log('info', 'coord', `dock down: ${unit?.hidPath ?? 'held unit'} idx=${index}`);
     this.deps.onChanged();
   }
 
   /** Drop a scanned dock from the map and free its index (the caller stops it). */
   private forget(index: number): void {
     this.units.delete(index);
+    this.held.delete(index);
     this.deps.docks.delete(index);
     this.releaseIndex(index);
   }
@@ -358,9 +439,11 @@ export class DockScanner {
   async stopScannedDocks(): Promise<void> {
     this.generation++;
     const pending = this.creating;
-    const docks = [...this.units.keys()].flatMap((i) => this.deps.docks.get(i) ?? []);
-    for (const index of this.units.keys()) this.deps.docks.delete(index);
+    const indices = this.dockedIndices();
+    const docks = indices.flatMap((i) => this.deps.docks.get(i) ?? []);
+    for (const index of indices) this.deps.docks.delete(index);
     this.units.clear();
+    this.held.clear();
     this.freeIndices = freshIndexPool(this.maxDocks, this.reserved);
     // Every dock starts closing now; a hung one must not delay its siblings.
     const stops = docks.map((dock) => begin(() => dock.stop()));
@@ -394,7 +477,7 @@ export class DockScanner {
 
   /** Tear down scanned docks whose device key `drop` rejects (the user unticked them). */
   async dropWhere(drop: (deviceKey: string) => boolean): Promise<void> {
-    for (const index of Array.from(this.units.keys())) {
+    for (const index of this.dockedIndices()) {
       const key = this.deps.docks.get(index)?.identity?.deviceKey;
       if (key !== undefined && drop(key)) await this.teardownDock(index);
     }
