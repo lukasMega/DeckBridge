@@ -13,6 +13,7 @@ import {
   buildCle,
   buildConnect,
   buildDis,
+  buildHan,
   buildLig,
   buildStp,
   buildUlend,
@@ -75,6 +76,7 @@ export class Akp05Driver extends HidDeviceBase {
   private writeScratch = Buffer.alloc(1025);
   private keepAliveTimer: ReturnType<typeof setInterval> | null = null;
   private brightness = DEFAULT_BRIGHTNESS;
+  private asleep = false;
 
   constructor(readonly model: DeviceModel) {
     super();
@@ -119,6 +121,10 @@ export class Akp05Driver extends HidDeviceBase {
   // 0.10.1, reverted in 0.10.2). LIG carries the live brightness so the tick can't
   // reset it.
   private writeKeepAlive(): void {
+    if (this.asleep) {
+      this.write(buildConnect());
+      return;
+    }
     this.write(buildDis());
     this.write(buildLig(this.brightness));
     this.write(buildConnect());
@@ -138,6 +144,9 @@ export class Akp05Driver extends HidDeviceBase {
   }
 
   private classifyInput(code: number, stateByte: number): void {
+    // The N3 can emit a stale key-up before the wake press. Ignore it while asleep
+    // so the press, not the stale release, is used to wake and gate the action.
+    if (this.asleep && this.model.inputCodes?.keys.includes(code) && stateByte === 0) return;
     const codes = this.model.inputCodes ?? AKP05_INPUT_CODES;
     if (codes.keys.includes(code)) {
       const state: KeyState = stateByte === 0x01 ? 'down' : 'up';
@@ -229,6 +238,13 @@ export class Akp05Driver extends HidDeviceBase {
   setBrightness(level: number): void {
     this.brightness = level;
     this.write(buildLig(level));
+  }
+
+  setSleep(asleep: boolean): void {
+    if (this.model.sleep !== 'mirabox-han' || this.asleep === asleep) return;
+    this.asleep = asleep;
+    this.write(asleep ? buildHan() : buildDis());
+    if (!asleep) this.write(buildLig(this.brightness));
   }
 
   private write(packet: Buffer): void {

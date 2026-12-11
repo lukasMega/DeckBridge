@@ -127,7 +127,7 @@ export class MiraboxDriver extends HidDeviceBase {
       const now = Date.now();
       const gap = now - this.lastHeartbeatAt;
       this.lastHeartbeatAt = now;
-      if (gap > heartbeatMs * 2) {
+      if (gap > heartbeatMs * 2 && !this.asleep) {
         // Heartbeat was delayed (system sleep) — device may be in idle mode; re-initialize.
         info('hid', `sleep/wake detected (gap=${gap}ms) — re-initializing device`);
         this._writeInitSequence();
@@ -146,7 +146,7 @@ export class MiraboxDriver extends HidDeviceBase {
   }
 
   sendImage(imageKeyId: number, jpeg: Uint8Array, chunkDelayMs?: number): void {
-    if (!this.device || !this.hidLib) return;
+    if (this.asleep || !this.device || !this.hidLib) return;
     // An explicit argument (k1pro-probe) wins; otherwise the model supplies the
     // pacing — see DeviceWireSpec.chunkDelayMs.
     const delayMs = chunkDelayMs ?? this.model.wire.chunkDelayMs ?? 0;
@@ -222,10 +222,12 @@ export class MiraboxDriver extends HidDeviceBase {
     this.imageBatch = false;
     if (!this.pendingStp) return;
     this.pendingStp = false;
+    if (this.asleep) return;
     this.write(this._buildCrt(CMD_STP));
   }
 
   clearKey(imageKeyId: number): void {
+    if (this.asleep) return;
     this.write(this._buildCle(imageKeyId));
     if (this.model.wire.sendStpAfterImage) {
       this.write(this._buildCrt(CMD_STP));
@@ -234,7 +236,7 @@ export class MiraboxDriver extends HidDeviceBase {
 
   setBrightness(level: number): void {
     this.lastLevel = level;
-    this.write(this._buildLig(level));
+    if (!this.asleep) this.write(this._buildLig(level));
   }
 
   /** HAN screen-off; DIS + LIG wakes it. Gated on the model so unverified boards never get HAN. */

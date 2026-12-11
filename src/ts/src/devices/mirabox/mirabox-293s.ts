@@ -3,6 +3,7 @@ import { ELGATO_MK2_PID } from '../../shared/types.js';
 
 export const MIRABOX_293S_MODEL: DeviceModel = {
   id: 'mirabox-293s',
+  sleep: 'mirabox-han',
   vendor: 'mirabox',
   protocol: 'mirabox-cora-v1',
   name: 'Mirabox 293S Stream Deck',
