@@ -15,9 +15,9 @@ await test('isNativeMdnsAvailable() returns false without throwing', () => {
   assert.equal(avail, false);
 });
 
-await test('mdnsAdvertiseStart() returns false gracefully when native symbols are absent', () => {
-  const ok = mdnsAdvertiseStart('test-service', '_elg._tcp', 5343, 'dt=1\nvid=4057');
-  assert.equal(ok, false);
+await test('mdnsAdvertiseStart() returns a failure reason when native symbols are absent', () => {
+  const failure = mdnsAdvertiseStart('test-service', '_elg._tcp', 5343, 'dt=1\nvid=4057');
+  assert.equal(failure, 'native library or symbols unavailable');
 });
 
 await test('mdnsAdvertiseStop() is a safe no-op when nothing was started', () => {

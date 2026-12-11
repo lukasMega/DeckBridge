@@ -49,22 +49,25 @@ export function isNativeMdnsAvailable(): boolean {
 }
 
 /** Starts native mDNS advertise (Windows only; fire-and-forget — Windows
- *  completes registration asynchronously). Returns true if the registration
- *  call itself succeeded, false if the native lib/symbols are unavailable or
- *  the call failed (caller should fall back to spawning dns-sd). */
+ *  completes registration asynchronously). Returns null on success, else the
+ *  failure reason for the log (caller should fall back to spawning dns-sd). */
 export function mdnsAdvertiseStart(
   name: string,
   serviceType: string,
   port: number,
   txtKv: string,
-): boolean {
+): string | null {
   const l = load();
-  if (!l) return false;
-  return guardedCall(
-    'mdns_advertise_start',
-    false,
-    () => l.symbols.mdns_advertise_start(name, serviceType, port, txtKv) === 1,
+  if (!l) return 'native library or symbols unavailable';
+  const rc = guardedCall('mdns_advertise_start', NaN, () =>
+    l.symbols.mdns_advertise_start(name, serviceType, port, txtKv),
   );
+  if (rc === 1) return null;
+  if (Number.isNaN(rc)) return 'native call threw';
+  // Negative = -(Win32 status) from DnsServiceRegister, see mdns_windows.rs.
+  return rc < 0
+    ? `DnsServiceRegister error ${-rc}`
+    : 'bad arguments, instance build failed or native panic';
 }
 
 /** Stops native mDNS advertise for `port` (no-op if that port was never
