@@ -79,7 +79,8 @@ export class MdnsAdvertiser {
       // Breadcrumb before the blocking dlopen+call, not just after: if this is
       // where startup wedges, the "▶" line is the last thing in the log file.
       this.log('info', `▶ mdns advertise (native) ${this.serviceName}:${this.port}`);
-      if (mdnsAdvertiseStart(this.serviceName, serviceType, this.port, txtKv)) {
+      const failure = mdnsAdvertiseStart(this.serviceName, serviceType, this.port, txtKv);
+      if (failure === null) {
         this.usingNative = true;
         this.log(
           'info',
@@ -87,7 +88,10 @@ export class MdnsAdvertiser {
         );
         return Promise.resolve();
       }
-      this.log('warn', 'mDNS: native advertise failed, falling back to dns-sd subprocess');
+      this.log(
+        'warn',
+        `mDNS: native advertise failed (${failure}), falling back to dns-sd subprocess`,
+      );
     }
 
     try {
@@ -108,7 +112,7 @@ export class MdnsAdvertiser {
     } catch (e) {
       this.log(
         'warn',
-        `mDNS subprocess failed to start (${(e as Error).message}); running without mDNS discovery`,
+        `mDNS subprocess failed to start (${(e as Error).message}); running without mDNS discovery; add the dock by IP in the Stream Deck app`,
       );
     }
     return Promise.resolve();

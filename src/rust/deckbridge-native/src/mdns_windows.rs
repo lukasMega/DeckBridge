@@ -6,8 +6,7 @@
 //! Registrations are keyed by port (one deckbridge process can run several
 //! docks, each with its own CORA TCP port), tracked in a module-level static
 //! map. `start` fires the register call and returns immediately — Windows
-//! completes registration asynchronously and invokes the completion callback,
-//! which we ignore (fire-and-forget, per the "never block the CORA hot path"
+//! completes registration asynchronously and invokes a no-op completion callback (fire-and-forget, per the "never block the CORA hot path"
 //! rule; TS never awaits mDNS readiness). `stop` deregisters synchronously,
 //! mirroring how the TS side's `stop()` kills the `dns-sd` subprocess
 //! synchronously on the other platforms.
@@ -19,10 +18,13 @@ use std::ptr::null_mut;
 use std::sync::Mutex;
 
 use windows::core::PCWSTR;
+use windows::core::PWSTR;
+use windows::Win32::Foundation::DNS_REQUEST_PENDING;
 use windows::Win32::NetworkManagement::Dns::{
     DnsServiceConstructInstance, DnsServiceDeRegister, DnsServiceFreeInstance, DnsServiceRegister,
     DNS_SERVICE_INSTANCE, DNS_SERVICE_REGISTER_REQUEST,
 };
+use windows::Win32::System::SystemInformation::{ComputerNameDnsHostname, GetComputerNameExW};
 
 // The Win32 header (windns.h) defines a single DNS_QUERY_REQUEST_VERSION1 = 1
 // reused across every DNS service request struct's `Version` field; the crate
@@ -42,6 +44,25 @@ unsafe impl Send for ActiveRegistration {}
 
 static ACTIVE: Mutex<Option<HashMap<u16, ActiveRegistration>>> = Mutex::new(None);
 
+/// `<dns hostname>.local`, the name the SRV record points clients at; a
+/// remote Stream Deck cannot resolve `localhost.local` to this machine.
+fn local_host_name() -> String {
+    let mut buf = [0u16; 256];
+    let mut len = buf.len() as u32;
+    // SAFETY: buf is writable for `len` u16s; len is updated to the written count.
+    let ok = unsafe {
+        GetComputerNameExW(
+            ComputerNameDnsHostname,
+            Some(PWSTR(buf.as_mut_ptr())),
+            &mut len,
+        )
+    };
+    match ok {
+        Ok(()) if len > 0 => format!("{}.local", String::from_utf16_lossy(&buf[..len as usize])),
+        _ => "localhost.local".to_string(),
+    }
+}
+
 fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
@@ -57,7 +78,9 @@ fn parse_txt(txt: &str) -> Vec<(String, String)> {
 
 /// Starts advertising `name` on `service_type` (e.g. `_elg._tcp`) at `port`,
 /// with the given TXT record. Returns 1 on success (registration initiated —
-/// NOT necessarily complete, Windows finishes it asynchronously), 0 on failure.
+/// NOT necessarily complete, Windows finishes it asynchronously), 0 on bad
+/// arguments or a failed instance build, and `-status` when `DnsServiceRegister`
+/// rejects the request (so the TS log can show the Win32 error code).
 ///
 /// # Safety
 /// `name`, `service_type`, `txt_kv` must be valid, null-terminated C strings.
@@ -100,7 +123,7 @@ pub unsafe extern "C" fn mdns_advertise_start(
         }
 
         let instance_name = to_wide(&format!("{name}.{service_type}.local"));
-        let host_name = to_wide("localhost.local");
+        let host_name = to_wide(&local_host_name());
         let pairs = parse_txt(&txt);
         let key_wides: Vec<Vec<u16>> = pairs.iter().map(|(k, _)| to_wide(k)).collect();
         let val_wides: Vec<Vec<u16>> = pairs.iter().map(|(_, v)| to_wide(v)).collect();
@@ -131,25 +154,36 @@ pub unsafe extern "C" fn mdns_advertise_start(
             Version: DNS_SERVICE_REGISTER_REQUEST_VERSION1,
             InterfaceIndex: 0,
             pServiceInstance: instance,
-            pRegisterCompletionCallback: None,
+            pRegisterCompletionCallback: Some(register_complete),
             pQueryContext: null_mut(),
             hCredentials: windows::Win32::Foundation::HANDLE::default(),
             unicastEnabled: false.into(),
         };
 
-        // SAFETY: request is fully initialized; no completion callback is
-        // registered, so the async completion has nothing to call back into —
-        // fire-and-forget as required on the CORA hot path.
+        // SAFETY: request is fully initialized; the completion callback is a
+        // no-op, so nothing waits on it — fire-and-forget as the CORA hot path needs.
         let status = unsafe { DnsServiceRegister(&request, None) };
-        if status != 0 {
+        // Async success is DNS_REQUEST_PENDING, not 0 (issue #252).
+        if status != DNS_REQUEST_PENDING as u32 && status != 0 {
             // SAFETY: instance was allocated by DnsServiceConstructInstance above.
             unsafe { DnsServiceFreeInstance(instance) };
-            return 0;
+            return -(status as i32);
         }
 
         map.insert(port, ActiveRegistration { instance });
         1
     })
+}
+
+/// Registration completion; the result is not awaited (see module docs).
+// shortcut: never frees `instance` (docs say the caller owns it, but freeing a
+// pointer Windows may alias to our registered one risks a double free); one small
+// leak per dock start, upgrade once verified on Windows.
+unsafe extern "system" fn register_complete(
+    _status: u32,
+    _context: *const std::ffi::c_void,
+    _instance: *const DNS_SERVICE_INSTANCE,
+) {
 }
 
 /// SAFETY: `instance` must be a live pointer previously returned by
@@ -159,15 +193,18 @@ unsafe fn deregister(instance: *mut DNS_SERVICE_INSTANCE) {
         Version: DNS_SERVICE_REGISTER_REQUEST_VERSION1,
         InterfaceIndex: 0,
         pServiceInstance: instance,
-        pRegisterCompletionCallback: None,
+        pRegisterCompletionCallback: Some(register_complete),
         pQueryContext: null_mut(),
         hCredentials: windows::Win32::Foundation::HANDLE::default(),
         unicastEnabled: false.into(),
     };
     // SAFETY: request references a live, previously-registered instance.
-    unsafe {
-        let _ = DnsServiceDeRegister(&request, None);
-        DnsServiceFreeInstance(instance);
+    let status = unsafe { DnsServiceDeRegister(&request, None) };
+    // shortcut: a pending deregister may still read `instance`, so it is leaked
+    // instead of freed (no use-after-free); free in the callback once verified on Windows.
+    if status != DNS_REQUEST_PENDING as u32 {
+        // SAFETY: Windows finished with (or rejected) the request, nothing else holds it.
+        unsafe { DnsServiceFreeInstance(instance) };
     }
 }
 
