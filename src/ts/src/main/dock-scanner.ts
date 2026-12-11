@@ -383,11 +383,14 @@ export class DockScanner {
     const index = this.heldIndex(model, hidPath);
     const dock = index === null ? undefined : this.deps.docks.get(index);
     if (index === null || !dock) return false;
-    this.units.set(index, { hidPath, driver, key: this.held.get(index) ?? null });
+    const key = this.held.get(index) ?? null;
+    this.units.set(index, { hidPath, driver, key });
     this.held.delete(index);
     dock.attach(driver);
     log('info', 'coord', `dock back: ${model.name} idx=${index}`);
     this.deps.onChanged();
+    // Like a primary replug: lets the auto-restart bring back an app that left (locked Mac).
+    if (key !== null) this.deps.onDockConnected?.(index, key);
     return true;
   }
 
