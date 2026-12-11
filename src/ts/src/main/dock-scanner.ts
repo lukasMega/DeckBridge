@@ -351,6 +351,7 @@ export class DockScanner {
   ): Promise<boolean> {
     try {
       await driver.open(hidPath);
+      this.openFailed.delete(hidPath);
     } catch (e) {
       // Torn down meanwhile: the pool may already be closed, so close, don't park.
       if (this.stale(generation)) {
@@ -382,11 +383,14 @@ export class DockScanner {
     const index = this.heldIndex(model, hidPath);
     const dock = index === null ? undefined : this.deps.docks.get(index);
     if (index === null || !dock) return false;
-    this.units.set(index, { hidPath, driver, key: this.held.get(index) ?? null });
+    const key = this.held.get(index) ?? null;
+    this.units.set(index, { hidPath, driver, key });
     this.held.delete(index);
     dock.attach(driver);
     log('info', 'coord', `dock back: ${model.name} idx=${index}`);
     this.deps.onChanged();
+    // Like a primary replug: lets the auto-restart bring back an app that left (locked Mac).
+    if (key !== null) this.deps.onDockConnected?.(index, key);
     return true;
   }
 
@@ -396,9 +400,10 @@ export class DockScanner {
     const dock = this.deps.docks.get(index);
     const unit = this.units.get(index);
     if (!dock || !unit) return;
+    // Same as the primary: without a re-init a replugged unit can stay invisible.
+    this.deps.discovery.requestReset();
     if (unit.key === null || !(dock.cora.childHasClient || dock.pairedBefore()))
       return this.teardownDock(index);
-    this.deps.discovery.requestReset();
     this.held.set(index, unit.key);
     this.units.delete(index);
     dock.detach();
@@ -416,8 +421,6 @@ export class DockScanner {
     const dock = this.deps.docks.get(index);
     const unit = this.units.get(index);
     if (!dock || !this.dockedIndices().includes(index)) return;
-    // Same as the primary: without a re-init a replugged unit can stay invisible.
-    this.deps.discovery.requestReset();
     this.forget(index);
     await dock.stop().catch((err: unknown) => {
       log('warn', 'coord', `dock ${index} stop failed: ${(err as Error).message}`);
@@ -464,8 +467,10 @@ export class DockScanner {
    *  tick re-creates them with the new device tuning. */
   async reloadDeviceTuning(modelId: string): Promise<void> {
     // Snapshot first: teardownDock deletes from the map we're walking.
-    for (const [index, { driver }] of Array.from(this.units)) {
-      if (modelId && driver.model.id !== modelId) continue;
+    // Held docks too: a reattach reuses the dock, so it must be rebuilt with the new model.
+    for (const index of this.dockedIndices()) {
+      const id = this.deps.docks.get(index)?.model.id;
+      if (modelId && id !== modelId) continue;
       await this.teardownDock(index);
     }
   }
