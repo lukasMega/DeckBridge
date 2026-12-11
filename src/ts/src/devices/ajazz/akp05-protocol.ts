@@ -67,12 +67,12 @@ export function buildUlend(): Buffer {
 
 // Wakes the panel. Without it the firmware stays silent over USB: no image
 // updates, no key reports. See docs/references.md (mirajazz `initialize()`).
-export function buildHan(): Buffer {
-  return buildPacket(AKP05_COMMANDS.HAN);
-}
-
 export function buildDis(): Buffer {
   return buildPacket(AKP05_COMMANDS.DIS);
+}
+
+export function buildHan(): Buffer {
+  return buildPacket(AKP05_COMMANDS.HAN);
 }
 
 export function buildCle(keyId: number): Buffer {

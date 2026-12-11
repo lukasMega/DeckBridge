@@ -74,8 +74,12 @@ test('sleep suppresses display writes and restores the latest brightness on wake
   driver.setBrightness(25);
   assert.deepEqual(writes.map(tag), [HAN]);
   driver.setSleep(false);
-  assert.deepEqual(writes.map(tag), [HAN, DIS, 'LIG']);
+  // The clear is replayed: its frame is already gone from the main-thread store.
+  assert.deepEqual(writes.map(tag), [HAN, DIS, 'LIG', 'CLE', 'STP']);
   assert.equal(writes[2]![10], 25);
+  driver.setSleep(true);
+  driver.setSleep(false);
+  assert.equal(writes.filter((w) => tag(w) === 'CLE').length, 1, 'a replayed clear is sent once');
 });
 
 summary();

@@ -77,6 +77,8 @@ export class Akp05Driver extends HidDeviceBase {
   private keepAliveTimer: ReturnType<typeof setInterval> | null = null;
   private brightness = DEFAULT_BRIGHTNESS;
   private asleep = false;
+  // Set on sleep, cleared by the first key-down: only a release with no press since sleep is stale.
+  private staleUpPending = false;
 
   constructor(readonly model: DeviceModel) {
     super();
@@ -144,12 +146,12 @@ export class Akp05Driver extends HidDeviceBase {
   }
 
   private classifyInput(code: number, stateByte: number): void {
-    // The N3 can emit a stale key-up before the wake press. Ignore it while asleep
-    // so the press, not the stale release, is used to wake and gate the action.
-    if (this.asleep && this.model.inputCodes?.keys.includes(code) && stateByte === 0) return;
     const codes = this.model.inputCodes ?? AKP05_INPUT_CODES;
     if (codes.keys.includes(code)) {
       const state: KeyState = stateByte === 0x01 ? 'down' : 'up';
+      // The N3 can emit a stale key-up before the wake press; the press, not it, must wake.
+      if (state === 'down') this.staleUpPending = false;
+      else if (this.staleUpPending) return;
       this.emit('key', { keyIndex: code, state } satisfies KeyEvent);
       return;
     }
@@ -243,6 +245,7 @@ export class Akp05Driver extends HidDeviceBase {
   setSleep(asleep: boolean): void {
     if (this.model.sleep !== 'mirabox-han' || this.asleep === asleep) return;
     this.asleep = asleep;
+    if (asleep) this.staleUpPending = true;
     this.write(asleep ? buildHan() : buildDis());
     if (!asleep) this.write(buildLig(this.brightness));
   }

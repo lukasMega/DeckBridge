@@ -334,6 +334,18 @@ test('N3 hardware sleep sends HAN, keeps only CONNECT, wakes with DIS and restor
   assert.equal(writes[3]![10], 37);
 });
 
+test('N3 sleep keeps the key-up of a press made while asleep', () => {
+  const d = new TestDriver(MIRABOX_N3_MODEL);
+  (d as unknown as { write(packet: Buffer): void }).write = () => undefined;
+  d.setSleep(true);
+  d.feed(1, 1);
+  d.feed(1, 0); // the real release, before setSleep(false) lands
+  assert.deepEqual(d.keys, [
+    { keyIndex: 1, state: 'down' },
+    { keyIndex: 1, state: 'up' },
+  ]);
+});
+
 test('unverified AKP05 devices do not enter hardware sleep', () => {
   const d = new TestDriver();
   const writes: Buffer[] = [];

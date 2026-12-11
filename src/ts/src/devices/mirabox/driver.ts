@@ -30,6 +30,8 @@ export class MiraboxDriver extends HidDeviceBase {
   private imageBatch = false;
   private pendingStp = false;
   private asleep = false;
+  // Clears dropped while asleep: the main thread already forgot those frames, so wake must send them.
+  private readonly sleepClears = new Set<number>();
   // setSleep(false) restores this; _writeInitSequence still sends the default on reinit.
   private lastLevel = DEFAULT_BRIGHTNESS;
   // Reused scratch buffers (single-threaded worker), sized in open(): one image
@@ -87,6 +89,7 @@ export class MiraboxDriver extends HidDeviceBase {
   private _writeInitSequence(): void {
     // DIS wakes the panel, so a later setSleep(true) must send HAN again.
     this.asleep = false;
+    this.sleepClears.clear(); // CLE-all below covers them
     this.write(this._buildCrt(CMD_DIS));
     this.write(this._buildLig(DEFAULT_BRIGHTNESS));
     this.write(this._buildCle(CLEAR_ALL_KEYS));
@@ -227,7 +230,10 @@ export class MiraboxDriver extends HidDeviceBase {
   }
 
   clearKey(imageKeyId: number): void {
-    if (this.asleep) return;
+    if (this.asleep) {
+      this.sleepClears.add(imageKeyId);
+      return;
+    }
     this.write(this._buildCle(imageKeyId));
     if (this.model.wire.sendStpAfterImage) {
       this.write(this._buildCrt(CMD_STP));
@@ -248,6 +254,9 @@ export class MiraboxDriver extends HidDeviceBase {
     } else {
       this.write(this._buildCrt(CMD_DIS));
       this.write(this._buildLig(this.lastLevel));
+      const clears = [...this.sleepClears];
+      this.sleepClears.clear();
+      for (const key of clears) this.clearKey(key);
     }
   }
 
