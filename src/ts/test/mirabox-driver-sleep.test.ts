@@ -66,4 +66,16 @@ test('model without sleep ignores the call', () => {
   assert.equal(writes.length, 0);
 });
 
+test('sleep suppresses display writes and restores the latest brightness on wake', () => {
+  const { driver, writes } = rig({ ...MIRABOX_293_MODEL, sleep: 'mirabox-han' });
+  driver.setSleep(true);
+  driver.sendImage(1, new Uint8Array([1, 2, 3]));
+  driver.clearKey(1);
+  driver.setBrightness(25);
+  assert.deepEqual(writes.map(tag), [HAN]);
+  driver.setSleep(false);
+  assert.deepEqual(writes.map(tag), [HAN, DIS, 'LIG']);
+  assert.equal(writes[2]![10], 25);
+});
+
 summary();
