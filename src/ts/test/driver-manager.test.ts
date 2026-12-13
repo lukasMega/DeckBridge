@@ -1158,11 +1158,19 @@ await test('C4e2. an extra returns to its held dock while the primary is disconn
   await driverManager.tryRealConnect();
   assert.equal(driverManager.getCurrentDriver(), null, 'primary cannot claim the held extra');
   await driverManager.__scanOnce();
-  assert.equal(connected.filter(([index]) => index === 1).length, 2, 'extra reattached to its dock');
+  assert.equal(
+    connected.filter(([index]) => index === 1).length,
+    2,
+    'extra reattached to its dock',
+  );
 
   present.add(DEFAULT_MODEL.id);
   await driverManager.tryRealConnect();
-  assert.equal(driverManager.getCurrentDriver()?.model.id, DEFAULT_MODEL.id, 'primary reclaimed its slot');
+  assert.equal(
+    driverManager.getCurrentDriver()?.model.id,
+    DEFAULT_MODEL.id,
+    'primary reclaimed its slot',
+  );
   assert.equal(driverManager.getDockStatuses().length, 2, 'both docks retained');
   await driverManager.setMultiDeck(false, 1);
 });
