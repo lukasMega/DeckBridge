@@ -352,7 +352,12 @@ export class DriverManager extends EventEmitter {
       const claimed = this.scanner.claimedPaths();
       const hidPath = this.discovery
         .paths(effective)
-        .find((p) => !claimed.includes(p) && this.deckChoice.unitAllowed(this.discovery, model, p));
+        .find(
+          (p) =>
+            !claimed.includes(p) &&
+            !this.scanner.isHeld(model, p) &&
+            this.deckChoice.unitAllowed(this.discovery, model, p),
+        );
       if (!hidPath) {
         log('warn', 'hid', `${model.id} has no usable HID path (none matched, or not selected)`);
         continue;
