@@ -1,24 +1,25 @@
 ---
 sidebar_position: 7
 sidebar_label: Elgato on the same computer
-title: Elgato app 7.6.1 on the same computer as DeckBridge
+title: Elgato app 7.6.1+ / 8.0 on the same computer as DeckBridge
 slug: /elgato-same-computer
-description: Elgato Stream Deck app 7.6.1 refuses a network dock on its own computer. Fix it with the Fix pairing wizard - app 7.6.0, or a relay on another device, in WSL on Windows, or in Apple container or OrbStack on a Mac.
+description: Elgato Stream Deck app 7.6.1 and newer (8.0 too) refuses a network dock on its own computer. Fix it with the Fix pairing wizard - app 7.6.0, or a relay on another device, in WSL on Windows, or in Apple container or OrbStack on a Mac.
 ---
 
-# Elgato app 7.6.1 on the same computer as DeckBridge
+# Elgato app 7.6.1+ / 8.0 on the same computer as DeckBridge
 
 ## The problem
 
-Stream Deck app 7.6.1 refuses a network dock on its own computer. Every address fails (`127.0.0.1`, LAN IP,
+Stream Deck app 7.6.1 and newer, 8.0 included, refuses a network dock on its own computer. Every address fails (`127.0.0.1`, LAN IP,
 Tailscale IP), so DeckBridge never pairs ([#257](https://github.com/lukasMega/DeckBridge/issues/257)).
 App 7.6.0, or the app on a different computer than DeckBridge, still works.
+App 8.0.0 is confirmed on a Mac: same-computer pairing fails, a relay on another device works.
 
 ## The fix
 
-Click **Fix pairing for Stream Deck app 7.6.1** on the pairing screen. It opens once by itself for app 7.6.1
+Click **Fix pairing for Stream Deck app 7.6.1+ / 8.0** on the pairing screen. It opens once by itself for app 7.6.1
 or newer. To open it again, use **Fix pairing** in the warning banner, or **Run setup again** in Settings >
-"Stream Deck app 7.6.1 pairing". It is not shown on Linux. App 7.6.0 or older, or on another computer? You
+"Stream Deck app 7.6.1+ / 8.0 pairing". It is not shown on Linux. App 7.6.0 or older, or on another computer? You
 need no fix.
 
 The wizard shows the fixes that fit, with one **Recommended**:
@@ -99,7 +100,7 @@ On some Macs the relay starts but gets no network (the log shows `connect failed
 
 ### Check the relay in Settings {#relay-settings}
 
-Settings > **Stream Deck app 7.6.1 pairing** shows the relay state. **Offline** means no news for 90 seconds:
+Settings > **Stream Deck app 7.6.1+ / 8.0 pairing** shows the relay state. **Offline** means no news for 90 seconds:
 the device is off, the terminal is closed or the network is down. After a restart, copy **Run** and paste it
 on the device again. On a version warning, run the command again to update.
 
@@ -239,7 +240,7 @@ own IP (`192.168.64.x`), so the app sees the relay at a different address. It ne
 3. In the Stream Deck app, add the container's IP as a Network Dock by IP. The wizard, the Settings pairing
    row and `container ls` show it.
 
-To remove it, run the **Uninstall** command from Settings > "Stream Deck app 7.6.1 pairing". Still blocked?
+To remove it, run the **Uninstall** command from Settings > "Stream Deck app 7.6.1+ / 8.0 pairing". Still blocked?
 See [Local Network](#macos-local-network).
 
 ## macOS: pair on the same Mac with OrbStack {#macos-orbstack}

@@ -134,10 +134,10 @@ async function autoOpen(t: Ctx): Promise<void> {
 
 async function shortFlows(t: Ctx): Promise<void> {
   await t.mount();
-  const newer = t.choice('7.6.1 or newer');
+  const newer = t.choice('7.6.1 or newer (incl. 8.0)');
   t.check(
     newer?.getAttribute('aria-pressed') === 'true',
-    'A detected 7.6.1 preselects "7.6.1 or newer"',
+    'A detected 7.6.1 preselects "7.6.1 or newer (incl. 8.0)"',
   );
   t.check(
     t.q('#pw-next')?.hasAttribute('disabled') === false,
@@ -304,7 +304,10 @@ async function reopen(t: Ctx): Promise<void> {
   await act(() => render(null, t.root));
   patch({ pairingWizardOpen: true, pairingWizardRestart: true });
   await act(() => render(<Stage />, t.root));
-  t.check(t.choice('7.6.1 or newer') !== null, '"Run setup again" starts at the version screen');
+  t.check(
+    t.choice('7.6.1 or newer (incl. 8.0)') !== null,
+    '"Run setup again" starts at the version screen',
+  );
   patch({ pairingWizardOpen: false });
   await act(() => render(null, t.root));
 }

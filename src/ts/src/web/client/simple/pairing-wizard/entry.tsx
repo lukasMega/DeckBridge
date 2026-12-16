@@ -43,7 +43,7 @@ export function FixPairingButton(): preact.JSX.Element | null {
         type="button"
         onClick={() => openPairingWizard()}
       >
-        Fix pairing for Stream Deck app 7.6.1
+        Fix pairing for Stream Deck app 7.6.1+ / 8.0
       </button>
     </div>
   );
@@ -72,7 +72,10 @@ export function ElgatoVersionBanner(): preact.JSX.Element | null {
   return (
     <div class="warnrow conn-banner" role="note">
       <Icon class="w-ico" html={ICON.warn} />
-      <span>Stream Deck app 7.6.1 can&apos;t pair with DeckBridge on the same computer.</span>
+      <span>
+        Stream Deck app 7.6.1 or newer (8.0 too) can&apos;t pair with DeckBridge on the same
+        computer.
+      </span>
       <button class="linkbtn accent" type="button" onClick={() => openPairingWizard()}>
         Fix pairing
       </button>
@@ -116,7 +119,7 @@ function PairingRouteRow({ s }: Readonly<{ s: PairingRouteStatus }>): preact.JSX
     }, 'Could not reach DeckBridge.');
   return (
     <Collapsible
-      title="Stream Deck app 7.6.1 pairing"
+      title="Stream Deck app 7.6.1+ / 8.0 pairing"
       bodyId="pairing-route-body"
       status={line}
       onToggle={setOpen}
