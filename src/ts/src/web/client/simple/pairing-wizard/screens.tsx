@@ -73,7 +73,11 @@ function VersionScreen({
         <p class="survey-hint">We found Stream Deck app {detected} on this computer.</p>
       )}
       <ChoiceGroup label="Stream Deck app version">
-        <Choice on={answers.version === 'new'} title="7.6.1 or newer" onPick={pick('new')} />
+        <Choice
+          on={answers.version === 'new'}
+          title="7.6.1 or newer (incl. 8.0)"
+          onPick={pick('new')}
+        />
         <Choice on={answers.version === 'old'} title="7.6.0 or older" onPick={pick('old')} />
         <Choice on={answers.version === 'unsure'} title="Not sure" onPick={pick('unsure')} />
       </ChoiceGroup>
@@ -112,10 +116,10 @@ function WhyScreen(): preact.JSX.Element {
     <>
       <Question>Why pairing fails</Question>
       <p>
-        Since version 7.6.1, the Stream Deck app refuses a Network Dock on its own computer.
-        DeckBridge can give your deck a second address: a small relay (about 15 MB of memory) runs
-        on another device or in a small Linux system on this computer, and the Stream Deck app
-        connects to the relay.
+        Since version 7.6.1 (8.0 too), the Stream Deck app refuses a Network Dock on its own
+        computer. DeckBridge can give your deck a second address: a small relay (about 15 MB of
+        memory) runs on another device or in a small Linux system on this computer, and the Stream
+        Deck app connects to the relay.
       </p>
       <pre>This computer ──▶ relay (other IP) ──▶ DeckBridge</pre>
     </>

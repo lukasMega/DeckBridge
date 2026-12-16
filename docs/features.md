@@ -80,7 +80,7 @@ DeckBridge lets the **official Elgato Stream Deck app** drive cheap, non-Elgato 
 ## Feature overview
 
 - **Network Dock emulation** — CORA over TCP, advertised by mDNS `_elg._tcp` ("Network Stream Deck"). The app finds it like real hardware.
-- **Elgato app on the same computer (7.6.1)** — pair through a relay, WSL or OrbStack. See [Same computer](./elgato-same-computer.md) and the [Node.js relay](./elgato-same-computer.md#relay-node) for macOS.
+- **Elgato app on the same computer (7.6.1+ / 8.0)** — pair through a relay, WSL or OrbStack. See [Same computer](./elgato-same-computer.md) and the [Node.js relay](./elgato-same-computer.md#relay-node) for macOS.
 - **Non-Elgato decks** — [supported](./introduction.mdx#supported-devices) Mirabox / Ajazz decks look like an Elgato model the app knows.
 - **Browser deck (opt-in)** — a phone or tablet is one more dock. See [Browser deck](./browser-deck.md).
 - **Multiple decks (opt-in, max 2)** — see [Multiple decks](#multiple-decks) and [Limitations](#limitations).

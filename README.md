@@ -26,8 +26,8 @@ Try it in your browser: [live demo](https://lukasmega.github.io/DeckBridge/demo/
 > buttons (5×3) like the Stream Deck MK.2.
 
 > [!IMPORTANT]
-> **Elgato Stream Deck app 7.6.1 on the same computer.** Version 7.6.1 closes the connection
-> to DeckBridge when both run on the same computer, so the deck never pairs
+> **Elgato Stream Deck app 7.6.1+ / 8.0 on the same computer.** Version 7.6.1 and newer (8.0 too)
+> close the connection to DeckBridge when both run on the same computer, so the deck never pairs
 > ([#257](https://github.com/lukasMega/DeckBridge/issues/257)). Use app 7.6.0, or run the
 > **Fix pairing** wizard in DeckBridge to set up a relay on another device, in WSL, Apple
 > container or OrbStack: [Same-computer pairing](https://lukasmega.github.io/DeckBridge/elgato-same-computer).
