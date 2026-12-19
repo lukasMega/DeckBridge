@@ -40,8 +40,6 @@ allowBuilds:
 #                          ESM-only; loaded via Node's require(esm)). Drop once
 #                          every parent permits a fixed release.
 overrides:
-  # Diagrams use CLI prerendering, not the theme's optional Mermaid 11 ELK engine.
-  "@docusaurus/theme-mermaid>@mermaid-js/layout-elk": "-"
   extract-zip: "npm:@electron-internal/extract-zip@1.0.5"
   fast-uri: "^3.1.8"
   colord: "^2.9.4"

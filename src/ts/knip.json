@@ -26,6 +26,7 @@
     "src/dev/d200-wide-probe.ts",
     "src/dev/d200-gif-probe.ts",
     "src/dev/d200-flush-soak.ts",
+    "src/dev/d200-length-probe.ts",
     "test/**/*.test.ts",
     "scripts/*.mjs"
   ],

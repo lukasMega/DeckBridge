@@ -41,15 +41,13 @@ const selectorPaths = [
   ['@docusaurus/core', '@docusaurus/bundler', 'postcss-preset-env', 'postcss-nesting'],
 ].map((packages) => requireFrom(packages).resolve('postcss-selector-parser'));
 
-const katexPaths = [
-  ['@docusaurus/theme-mermaid', 'mermaid'],
-  ['@mermaid-js/mermaid-cli', 'mermaid'],
-  ['@mermaid-js/mermaid-cli'],
-].map((packages) => {
-  let require = createRequire(createRequire(import.meta.url).resolve(packages[0]));
-  for (const name of packages.slice(1)) require = createRequire(require.resolve(name));
-  return require.resolve('katex');
-});
+const katexPaths = [['@mermaid-js/mermaid-cli', 'mermaid'], ['@mermaid-js/mermaid-cli']].map(
+  (packages) => {
+    let require = createRequire(createRequire(import.meta.url).resolve(packages[0]));
+    for (const name of packages.slice(1)) require = createRequire(require.resolve(name));
+    return require.resolve('katex');
+  },
+);
 
 test('KaTeX ignores inherited trust options (CVE-2026-103923)', () => {
   for (const modulePath of new Set(katexPaths)) {
@@ -112,6 +110,39 @@ test('selector parsing handles large flat selectors (CVE-2026-104844)', () => {
       ],
       { timeout: 10_000, stdio: 'pipe' },
     );
+  }
+});
+
+// Every css-what parent pins `^6`; the pnpm override forces the fixed release.
+const cssWhatParents = [
+  [
+    '@docusaurus/core',
+    '@docusaurus/bundler',
+    'cssnano',
+    'cssnano-preset-default',
+    'postcss-svgo',
+    'svgo',
+  ],
+  [
+    '@docusaurus/core',
+    '@docusaurus/bundler',
+    'cssnano',
+    'cssnano-preset-default',
+    'postcss-svgo',
+    'svgo',
+    'css-select',
+  ],
+  ['@docusaurus/core', 'html-webpack-plugin', 'pretty-error', 'renderkid', 'css-select'],
+  ['@easyops-cn/docusaurus-search-local', 'cheerio', 'cheerio-select'],
+].map(requireFrom);
+
+test('css-what parents load the fixed release (Dependabot #122, #140-142)', () => {
+  for (const require of cssWhatParents) {
+    const [major, minor] = require('css-what/package.json').version.split('.').map(Number);
+    assert.ok(major > 8 || (major === 8 && minor >= 1), `css-what ${major}.${minor} < 8.1`);
+    // ESM-only since v7: parents reach it through require(esm).
+    const [[selector]] = require('css-what').parse('a[href^="/"] > .x');
+    assert.equal(selector.name, 'a');
   }
 });
 

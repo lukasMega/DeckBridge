@@ -443,6 +443,15 @@ run = """
   DECKBRIDGE_NATIVE_LIB=$DECKBRIDGE_NATIVE_LIB $TJS run dist/d200-gif-probe.js "$@"
 """
 
+[tasks.d200-length-probe]
+description = "Ulanzi D200 hardware check of isLengthSafe: pages whose length leaves 0/1 spare bytes in the last packet vs a safe control; a missing device-info reply = stall. Stop DeckBridge first (requires a D200). Usage: mise run d200-length-probe [-- --repeat <n>]"
+depends = ["tjs-setup", "deckbridge-native"]
+dir = "src/ts"
+run = """
+  node build.mjs --probe d200-length-probe
+  DECKBRIDGE_NATIVE_LIB=$DECKBRIDGE_NATIVE_LIB $TJS run dist/d200-length-probe.js "$@"
+"""
+
 [tasks.d200-flush-soak]
 description = "Ulanzi D200 V6 soak at the flush-rate floor: 1 Hz clock key, 50 ms busy key, page switch every 5 s; logs flush rate and failed hid_writes. Stop DeckBridge first (requires a D200). Usage: mise run d200-flush-soak [-- --minutes <n>]"
 depends = ["tjs-setup", "deckbridge-native"]
