@@ -182,6 +182,10 @@ export class DockStandby {
   onAppAttached(): void {
     // The client app is re-announced after connect; a stale 'bitfocus' must not stick.
     this.clientApp = 'unknown';
+    // A slow first pairing may arrive after the initial idle timeout. Wake once
+    // so frames received during hardware sleep are repainted. Later reconnects
+    // must not wake an otherwise idle controller.
+    if (!this.sessionSeen) this.lastInputAt = this.clock.now();
     this.sessionSeen = true;
     this.clearGone();
     this.recompute();
