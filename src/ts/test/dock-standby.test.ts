@@ -292,6 +292,33 @@ await test('night caps, goes dark when idle, wakes on a swallowed press, ends at
 
 console.log('\noff stage, hardware sleep, hooks');
 
+await test('first late app connection wakes and repaints; later reconnects do not wake', () => {
+  const h = setup({
+    settings: { offWhenIdle: true, offMinutes: 1 },
+    canSleep: true,
+    client: false,
+  });
+  h.clock.advance(MIN);
+  assert.equal(h.s.state, 'off');
+  h.calls.length = 0;
+  h.link.client = true;
+  h.s.onAppAttached();
+  h.clock.advance(0);
+  assert.equal(h.s.state, 'active');
+  assert.ok(h.calls.includes('sleep:false'));
+  assert.ok(h.calls.includes('wake:true'));
+  h.clock.advance(MIN);
+  assert.equal(h.s.state, 'off');
+  h.calls.length = 0;
+  h.link.client = false;
+  h.s.onAppDetached();
+  h.link.client = true;
+  h.s.onAppAttached();
+  h.clock.advance(0);
+  assert.equal(h.s.state, 'off');
+  assert.equal(h.calls.includes('sleep:false'), false);
+});
+
 const OFF = { ...DIM, offWhenIdle: true, offMinutes: 10 };
 
 await test('dim at 5, off at 10 with one sleep hook; a press wakes: repaint + wake hook deferred', () => {
