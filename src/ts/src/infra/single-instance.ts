@@ -5,7 +5,8 @@ import { INSTANCE_LOCK_PORT, WEBUI_PORT } from '../shared/types.js';
 /** Server handle kept alive for the whole process; closing it would drop the lock. */
 let held: TjsTCPServerSocket | null = null;
 
-/** True when this process now owns the instance lock, false when another holds it.
+/** True when this process now owns the instance lock (or the lock is unavailable for a
+ *  reason other than a live holder), false only when another instance holds it.
  *  Idempotent: a second call from the owner stays true. */
 export async function acquireInstanceLock(port: number = INSTANCE_LOCK_PORT): Promise<boolean> {
   if (held) return true;
@@ -14,8 +15,14 @@ export async function acquireInstanceLock(port: number = INSTANCE_LOCK_PORT): Pr
     await server.opened;
     held = server;
     return true;
-  } catch {
-    return false;
+  } catch (e) {
+    if ((e as { code?: string }).code === 'EADDRINUSE') return false;
+    // Windows reserves port ranges (Hyper-V/WSL/Docker, reshuffled each boot) and refuses
+    // bind with EACCES though nothing listens: failing closed would block startup (#341).
+    console.warn(
+      `instance lock unavailable on 127.0.0.1:${port}, continuing without it: ${String(e)}`,
+    );
+    return true;
   }
 }
 

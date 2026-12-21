@@ -33,6 +33,12 @@ await testAsync('lock is free again after release', async () => {
   releaseInstanceLock();
 });
 
+await testAsync('bind failure other than EADDRINUSE does not block startup (#341)', async () => {
+  // Port out of range: tjs.listen rejects with a non-EADDRINUSE error, like EACCES on a reserved port.
+  assert.ok(await acquireInstanceLock(70_000));
+  releaseInstanceLock();
+});
+
 test('refusal message names port and per-OS kill command', () => {
   const mac = alreadyRunningMessage('macOS', 44_659);
   assert.ok(mac.includes('lsof -nP -iTCP:44659'));
