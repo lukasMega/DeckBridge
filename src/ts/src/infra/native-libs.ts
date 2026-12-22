@@ -34,6 +34,22 @@ export function defaultCacheRoot(platform: string = platformName()): string {
   return `${xdg}/deckbridge`;
 }
 
+// User data (settings.json, plugins, extensions) must survive OS cache cleanup (#338).
+// DECKBRIDGE_CACHE_DIR keeps pointing everything at one dir, as before.
+export function defaultDataRoot(platform: string = platformName()): string {
+  if (tjs.env.DECKBRIDGE_CACHE_DIR) return tjs.env.DECKBRIDGE_CACHE_DIR;
+  const home = tjs.homeDir;
+  if (platform === 'macOS') return `${home}/Library/Application Support/deckbridge`;
+  if (platform === 'Windows') {
+    const appData = tjs.env.APPDATA ?? `${home}/AppData/Roaming`;
+    return `${appData}/deckbridge`;
+  }
+  // Pre-#338 headless units set only XDG_CACHE_HOME for a user with no home dir.
+  if (!tjs.env.XDG_CONFIG_HOME && tjs.env.XDG_CACHE_HOME) return defaultCacheRoot(platform);
+  const xdg = tjs.env.XDG_CONFIG_HOME ?? `${home}/.config`;
+  return `${xdg}/deckbridge`;
+}
+
 async function fileHasSize(path: string, size: number): Promise<boolean> {
   try {
     const st = await tjs.stat(path);

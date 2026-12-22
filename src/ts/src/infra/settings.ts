@@ -1,5 +1,11 @@
 import { sanitizeSurveySettings } from './settings-store.js';
-import { isTapFeedback, loadSettings, saveSettings, settingsPath } from './settings-store.js';
+import {
+  isTapFeedback,
+  loadSettings,
+  migrateLegacyData,
+  saveSettings,
+  settingsPath,
+} from './settings-store.js';
 import type {
   ExtensionGrant,
   Settings,
@@ -209,6 +215,7 @@ export class PersistedSettings implements DockPrefsStore {
    *  pruned too: the IOKit path is volatile, so they can never re-match a
    *  device and would accumulate one phantom row per replug. */
   async load(): Promise<void> {
+    if (this.cacheRoot === undefined) await migrateLegacyData();
     const saved = await loadSettings(this.cacheRoot);
     if (typeof saved.selectedDock === 'number') this.selectedDock = saved.selectedDock;
     if (isLogLevel(saved.logLevel)) this.logLevel = saved.logLevel;

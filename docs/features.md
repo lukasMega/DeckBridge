@@ -287,7 +287,7 @@ Packaged releases embed libhidapi and the native library. Only a **source build*
 
 ### Writes
 
-- **Settings** — `settings.json` in the cache root: brightness, widgets, log level, device tuning (`modelOverrides`), opt-ins, enabled extensions, and hashed push-API / browser-deck tokens (never exported).
+- **Settings** — `settings.json` in the data root (macOS `~/Library/Application Support/deckbridge`, Linux `$XDG_CONFIG_HOME/deckbridge`, Windows `%APPDATA%\deckbridge`; moved there from the cache root on first start, #338): brightness, widgets, log level, device tuning (`modelOverrides`), opt-ins, enabled extensions, and hashed push-API / browser-deck tokens (never exported).
 - **Log file** — `<cache-root>/logs/deckbridge.log`, rotated at 2 MB, three files kept. See [Troubleshooting](./troubleshooting.md#where-the-logs-live).
 - **Saved icons** — `<cache-root>/last-frames/`, up to 24 hours. See [Last icons](#last-icons).
 

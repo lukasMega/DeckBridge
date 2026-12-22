@@ -7,7 +7,7 @@
 // <target>.tmp-<pid> → rename() for atomicity.
 import { log } from '../shared/logger.js';
 import type { CliLogLevel } from '../shared/cli.js';
-import { defaultCacheRoot } from './native-libs.js';
+import { defaultCacheRoot, defaultDataRoot } from './native-libs.js';
 import { SERIAL_KEY_PREFIX } from './device-identity.js';
 import type { PushTokenRecord } from './push-tokens.js';
 import type {
@@ -215,21 +215,66 @@ const SETTINGS_FILE = 'settings.json';
 // interleaved write+rename pairs corrupt the file or ENOENT on the second rename.
 let tmpCounter = 0;
 
-/** `cacheRoot` is overridable so tests can point at a throwaway tmp dir. */
-export function settingsPath(cacheRoot: string = defaultCacheRoot()): string {
-  return `${cacheRoot}/${SETTINGS_FILE}`;
+/** `dataRoot` is overridable so tests can point at a throwaway tmp dir. */
+export function settingsPath(dataRoot: string = defaultDataRoot()): string {
+  return `${dataRoot}/${SETTINGS_FILE}`;
+}
+
+// User data that lived in the cache dir before #338; the rest there is re-creatable.
+const LEGACY_DATA_ENTRIES = [SETTINGS_FILE, 'plugins', 'extensions'];
+
+async function exists(path: string): Promise<boolean> {
+  try {
+    await tjs.stat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** One-shot move of pre-#338 user data from the cache dir to the data dir. Never
+ *  overwrites an existing target; never throws. */
+export async function migrateLegacyData(
+  cacheRoot: string = defaultCacheRoot(),
+  dataRoot: string = defaultDataRoot(),
+): Promise<void> {
+  if (cacheRoot === dataRoot) return;
+  for (const name of LEGACY_DATA_ENTRIES) {
+    const from = `${cacheRoot}/${name}`;
+    const to = `${dataRoot}/${name}`;
+    if (!(await exists(from)) || (await exists(to))) continue;
+    try {
+      await tjs.makeDir(dataRoot, { recursive: true });
+      await tjs.rename(from, to);
+      log('info', 'settings', `moved ${from} -> ${to}`);
+    } catch (e) {
+      // rename fails across volumes; settings.json is the one entry worth a copy.
+      if (name === SETTINGS_FILE && (await saveRaw(from, to))) continue;
+      log('warn', 'settings', `could not move ${from} -> ${to}: ${(e as Error).message}`);
+    }
+  }
+}
+
+async function saveRaw(from: string, to: string): Promise<boolean> {
+  try {
+    await tjs.writeFile(to, await tjs.readFile(from));
+    log('info', 'settings', `copied ${from} -> ${to}`);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Directory holding one folder per extension (docs/extensions.md);
  *  DECKBRIDGE_EXTENSIONS_DIR overrides it (dev runs point it at ts/dist/extensions). */
-export function extensionsDir(cacheRoot: string = defaultCacheRoot()): string {
-  return tjs.env.DECKBRIDGE_EXTENSIONS_DIR || `${cacheRoot}/extensions`;
+export function extensionsDir(dataRoot: string = defaultDataRoot()): string {
+  return tjs.env.DECKBRIDGE_EXTENSIONS_DIR || `${dataRoot}/extensions`;
 }
 
 /** Directory holding the user's plugin-widget JS files, next to the settings
  *  store (see extra-keys plugin widget / plugin-host.ts). */
-export function pluginsDir(cacheRoot: string = defaultCacheRoot()): string {
-  return `${cacheRoot}/plugins`;
+export function pluginsDir(dataRoot: string = defaultDataRoot()): string {
+  return `${dataRoot}/plugins`;
 }
 
 // v1 protocol_version devices report this hardcoded serial on every unit of every v1
@@ -272,9 +317,9 @@ function migrateSharedSerialEntries(devices: unknown[]): void {
 /** Reads and parses the settings file. Returns {} on any error (missing
  *  file, invalid JSON, not an object) — never throws, so a corrupt/missing
  *  file can't block startup. */
-export async function loadSettings(cacheRoot: string = defaultCacheRoot()): Promise<Settings> {
+export async function loadSettings(dataRoot: string = defaultDataRoot()): Promise<Settings> {
   try {
-    const bytes = await tjs.readFile(settingsPath(cacheRoot));
+    const bytes = await tjs.readFile(settingsPath(dataRoot));
     const parsed = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
     const record = parsed as Record<string, unknown>;
@@ -292,12 +337,12 @@ export async function loadSettings(cacheRoot: string = defaultCacheRoot()): Prom
 /** Atomic write + rename. Resolves false (after logging) on failure; never throws. */
 export async function saveSettings(
   data: Settings,
-  cacheRoot: string = defaultCacheRoot(),
+  dataRoot: string = defaultDataRoot(),
 ): Promise<boolean> {
-  const target = settingsPath(cacheRoot);
+  const target = settingsPath(dataRoot);
   const tmp = `${target}.tmp-${tjs.pid}-${tmpCounter++}`;
   try {
-    await tjs.makeDir(cacheRoot, { recursive: true });
+    await tjs.makeDir(dataRoot, { recursive: true });
     await tjs.writeFile(tmp, JSON.stringify(data, null, 2));
     await tjs.rename(tmp, target);
     return true;

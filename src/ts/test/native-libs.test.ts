@@ -4,6 +4,7 @@ import {
   cleanupOldHashDirs,
   envVarFor,
   defaultCacheRoot,
+  defaultDataRoot,
 } from '../src/infra/native-libs.js';
 import type { EmbeddedNativeLib } from 'virtual:native-libs';
 import { testAsync as test, summary } from './helpers/harness.js';
@@ -91,6 +92,54 @@ await test('Windows branch falls back to home/AppData/Local when LOCALAPPDATA un
     });
   } finally {
     if (prevLocalAppData !== undefined) tjs.env.LOCALAPPDATA = prevLocalAppData;
+  }
+});
+
+await test('defaultDataRoot: persistent dir per OS, not the cache dir (#338)', async () => {
+  const prev = { a: tjs.env.APPDATA, x: tjs.env.XDG_CONFIG_HOME, c: tjs.env.XDG_CACHE_HOME };
+  tjs.env.APPDATA = 'C:/Users/x/AppData/Roaming';
+  delete tjs.env.XDG_CONFIG_HOME;
+  delete tjs.env.XDG_CACHE_HOME;
+  try {
+    await withoutCacheDirOverride(() => {
+      assert.equal(
+        defaultDataRoot('macOS'),
+        `${tjs.homeDir}/Library/Application Support/deckbridge`,
+      );
+      assert.equal(defaultDataRoot('Windows'), 'C:/Users/x/AppData/Roaming/deckbridge');
+      assert.equal(defaultDataRoot('Linux'), `${tjs.homeDir}/.config/deckbridge`);
+    });
+  } finally {
+    if (prev.a === undefined) delete tjs.env.APPDATA;
+    else tjs.env.APPDATA = prev.a;
+    if (prev.x !== undefined) tjs.env.XDG_CONFIG_HOME = prev.x;
+    if (prev.c !== undefined) tjs.env.XDG_CACHE_HOME = prev.c;
+  }
+});
+
+await test('defaultDataRoot: Linux with only XDG_CACHE_HOME keeps one dir (old units)', async () => {
+  const prev = { c: tjs.env.XDG_CACHE_HOME, x: tjs.env.XDG_CONFIG_HOME };
+  tjs.env.XDG_CACHE_HOME = '/var/lib/deckbridge';
+  delete tjs.env.XDG_CONFIG_HOME;
+  try {
+    await withoutCacheDirOverride(() => {
+      assert.equal(defaultDataRoot('Linux'), '/var/lib/deckbridge/deckbridge');
+    });
+  } finally {
+    if (prev.c === undefined) delete tjs.env.XDG_CACHE_HOME;
+    else tjs.env.XDG_CACHE_HOME = prev.c;
+    if (prev.x !== undefined) tjs.env.XDG_CONFIG_HOME = prev.x;
+  }
+});
+
+await test('defaultDataRoot: DECKBRIDGE_CACHE_DIR still redirects everything', () => {
+  const prev = tjs.env.DECKBRIDGE_CACHE_DIR;
+  tjs.env.DECKBRIDGE_CACHE_DIR = 'X:/one-dir';
+  try {
+    assert.equal(defaultDataRoot('macOS'), 'X:/one-dir');
+  } finally {
+    if (prev === undefined) delete tjs.env.DECKBRIDGE_CACHE_DIR;
+    else tjs.env.DECKBRIDGE_CACHE_DIR = prev;
   }
 });
 

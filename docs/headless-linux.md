@@ -61,9 +61,10 @@ RestartSec=3
 User=deckbridge
 SupplementaryGroups=plugdev
 Environment=XDG_CACHE_HOME=/var/lib/deckbridge
+Environment=XDG_CONFIG_HOME=/var/lib/deckbridge
 ```
 
-`--headless` skips the tray-sidecar lookup, the auto-open-browser check and the Elgato-app poll timer. `XDG_CACHE_HOME` puts the settings and native-lib cache in a folder the `deckbridge` user owns (it has no real home directory).
+`--headless` skips the tray-sidecar lookup, the auto-open-browser check and the Elgato-app poll timer. `XDG_CONFIG_HOME` (settings, plugins, extensions) and `XDG_CACHE_HOME` (logs, native-lib cache) put everything in a folder the `deckbridge` user owns (it has no real home directory).
 
 ## Firewall / network ports
 

@@ -10,13 +10,14 @@ slow, looping, or throwing plugin can never stall image delivery or the web UI.
 
 ## Where plugin files go
 
-Drop your `*.js` files in the `plugins/` directory next to DeckBridge's cache/settings
+Drop your `*.js` files in the `plugins/` directory next to DeckBridge's settings
 store:
 
 | OS    | Plugins directory                                                                                      |
 | ----- | ------------------------------------------------------------------------------------------------------ |
-| macOS | `~/Library/Caches/deckbridge/plugins/`                                                                 |
-| Linux | `$XDG_CACHE_HOME/deckbridge/plugins/` (or `~/.cache/deckbridge/plugins/` if `XDG_CACHE_HOME` is unset) |
+| macOS | `~/Library/Application Support/deckbridge/plugins/` |
+| Linux | `$XDG_CONFIG_HOME/deckbridge/plugins/` (or `~/.config/deckbridge/plugins/` if `XDG_CONFIG_HOME` is unset) |
+| Windows | `%APPDATA%\deckbridge\plugins\` |
 
 Each file is one plugin. The file name (e.g. `worldclock.js`) is what you assign to a
 display zone.
