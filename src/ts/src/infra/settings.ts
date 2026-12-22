@@ -236,6 +236,11 @@ export class PersistedSettings implements DockPrefsStore {
     this.verifyDismissed = sanitizeVerifyDismissed(saved.verifyDismissed);
     this.extensionGrants = sanitizeExtensionGrants(saved.extensions);
     this.modelOverrides = sanitizeModelOverrides(saved.modelOverrides);
+    this.loadAccessTokens(saved);
+    this.loadDevices(saved);
+  }
+
+  private loadAccessTokens(saved: Settings): void {
     if (Array.isArray(saved.accessTokens)) {
       const valid = saved.accessTokens.filter(isPushTokenRecord);
       this.accessTokens = valid.slice(0, ACCESS_TOKENS_MAX);
@@ -247,6 +252,9 @@ export class PersistedSettings implements DockPrefsStore {
         );
       }
     }
+  }
+
+  private loadDevices(saved: Settings): void {
     if (Array.isArray(saved.devices)) {
       saved.devices.forEach(stripInvalidDeviceSettings);
       this.devices = saved.devices
