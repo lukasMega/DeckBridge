@@ -211,9 +211,12 @@ function minifyHtml(src) {
     protectedBlocks.push(m);
     return token;
   });
+  // Drop comments (doctype survives); repeat until stable so a removal can't splice a new `<!--`.
+  for (let prev; prev !== html; ) {
+    prev = html;
+    html = html.replace(/<!--[\s\S]*?-->/g, '');
+  }
   html = html
-    // Drop comments, but preserve the <!doctype ...> declaration.
-    .replace(/<!--[\s\S]*?-->/g, '')
     // Collapse whitespace between adjacent tags.
     .replace(/>\s+</g, '><')
     // Collapse any remaining whitespace runs (safe: pre/script/style are protected).

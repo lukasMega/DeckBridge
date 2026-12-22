@@ -3,7 +3,7 @@
 quiet = true
 
 [tools]
-node = "24"
+node = "24.24"
 # Default aqua backend, NOT `npm:pnpm`: pnpm's npm tarball ships a placeholder `bin/pnpm`
 # that only a postinstall swaps for the real binary, and mise's npm backend skips that, so
 # `pnpm --version` dies with `SyntaxError: Unexpected identifier 'is'`. v12 is the floor —
