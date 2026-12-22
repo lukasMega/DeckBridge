@@ -16,11 +16,11 @@ reconnects, key images and cache hits, with a 15-minute activity chart.
 
    | OS      | Extensions folder                                                                          |
    | ------- | ------------------------------------------------------------------------------------------ |
-   | macOS   | `~/Library/Caches/deckbridge/extensions/`                                                  |
-   | Linux   | `$XDG_CACHE_HOME/deckbridge/extensions/` (or `~/.cache/deckbridge/extensions/`)            |
-   | Windows | `%LOCALAPPDATA%\deckbridge\extensions\`                                                    |
+   | macOS   | `~/Library/Application Support/deckbridge/extensions/`                                                |
+   | Linux   | `$XDG_CONFIG_HOME/deckbridge/extensions/` (or `~/.config/deckbridge/extensions/`)            |
+   | Windows | `%APPDATA%\deckbridge\extensions\`                                                    |
 
-   `--cache-dir` moves it with the rest of the cache. **Settings → Extensions** shows the
+   `--cache-dir` moves it along with everything else. **Settings → Extensions** shows the
    folder DeckBridge actually reads.
 3. In the web UI, open **Settings → Extensions** and click **Rescan**.
 4. Switch the extension on. An extension with a page gets a button in the top bar.

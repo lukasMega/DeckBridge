@@ -1,5 +1,10 @@
 import assert from 'tjs:assert';
-import { settingsPath, loadSettings, saveSettings } from '../src/infra/settings-store.js';
+import {
+  settingsPath,
+  loadSettings,
+  saveSettings,
+  migrateLegacyData,
+} from '../src/infra/settings-store.js';
 import type { Settings } from '../src/infra/settings-store.js';
 import { testAsync as test, summary } from './helpers/harness.js';
 
@@ -168,6 +173,45 @@ await test('pairedAt on a devices[] entry and elgatoAutoRestart* round-trip thro
 });
 
 // Cleanup + summary
+
+// migrateLegacyData (#338)
+
+console.log('\nmigrateLegacyData');
+
+await test('moves settings/plugins/extensions from cache dir, leaves the rest', async () => {
+  const cache = `${ROOT}/mig-cache`;
+  const data = `${ROOT}/mig-data`;
+  await tjs.makeDir(`${cache}/plugins`, { recursive: true });
+  await tjs.makeDir(`${cache}/logs`, { recursive: true });
+  await tjs.writeFile(`${cache}/plugins/w.js`, 'x');
+  await saveSettings({ selectedDock: 4 }, cache);
+  await migrateLegacyData(cache, data);
+  assert.equal((await loadSettings(data)).selectedDock, 4);
+  await tjs.stat(`${data}/plugins/w.js`);
+  await tjs.stat(`${cache}/logs`);
+  const gone = await tjs.stat(settingsPath(cache)).then(
+    () => false,
+    () => true,
+  );
+  assert.ok(gone, 'old settings.json moved, not copied');
+});
+
+await test('never overwrites existing data-dir settings', async () => {
+  const cache = `${ROOT}/mig2-cache`;
+  const data = `${ROOT}/mig2-data`;
+  await saveSettings({ selectedDock: 1 }, cache);
+  await saveSettings({ selectedDock: 2 }, data);
+  await migrateLegacyData(cache, data);
+  assert.equal((await loadSettings(data)).selectedDock, 2);
+  assert.equal((await loadSettings(cache)).selectedDock, 1);
+});
+
+await test('same dir (DECKBRIDGE_CACHE_DIR) is a no-op', async () => {
+  const dir = `${ROOT}/mig-same`;
+  await saveSettings({ selectedDock: 3 }, dir);
+  await migrateLegacyData(dir, dir);
+  assert.equal((await loadSettings(dir)).selectedDock, 3);
+});
 
 try {
   await tjs.remove(ROOT, { recursive: true });

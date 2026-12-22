@@ -12,7 +12,7 @@ import { enumerateDevices, toDeviceRow } from './devices.js';
 import { checkRequirements } from '../web/server/requirements.js';
 import { buildDiagnostics, diagnosticsFileName, REVIEW_NOTICE } from '../web/server/diagnostics.js';
 import { deckbridgeEnv } from '../web/server/diagnostics-sources.js';
-import { loadSettings, settingsPath } from '../infra/settings-store.js';
+import { loadSettings, migrateLegacyData, settingsPath } from '../infra/settings-store.js';
 import { logFilePath, tailLogFile } from '../infra/log-file.js';
 import { FrameStore, framesDir } from '../infra/frame-store.js';
 import { currentLogLevel } from '../shared/logger.js';
@@ -24,7 +24,8 @@ import type { CliFlags } from '../shared/cli.js';
 /** Build the report text. Exported for tests: no file I/O, no console output. */
 export async function buildDiagnosticsReport(flags: CliFlags): Promise<string> {
   const cacheRoot = defaultCacheRoot();
-  const settings = await loadSettings(cacheRoot);
+  await migrateLegacyData();
+  const settings = await loadSettings();
   const hidEnum = listAllHidDevicesTimed();
   return buildDiagnostics(
     {
@@ -40,7 +41,7 @@ export async function buildDiagnosticsReport(flags: CliFlags): Promise<string> {
       env: deckbridgeEnv(),
       paths: {
         cacheRoot,
-        settingsPath: settingsPath(cacheRoot),
+        settingsPath: settingsPath(),
         logPath: logFilePath(cacheRoot),
       },
       modelOverrides: settings.modelOverrides ?? {},

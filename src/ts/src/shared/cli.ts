@@ -70,7 +70,7 @@ ${__MOCK_BUILD__ ? '  --mock                    Start with the mock driver (no h
   --no-overrides            Safe mode: ignore settings.json modelOverrides
   --no-extensions           Safe mode: start no extension this session
   --no-daily-ping           Never send the daily ping
-  --cache-dir <path>        Settings + native-lib extraction root (default: XDG cache dir)
+  --cache-dir <path>        One root for settings, plugins, logs and native libs
   -h, --help                Show this help
   -V, --version             Show version
 
