@@ -1139,6 +1139,42 @@ await test('C4e. a full pool still re-attaches a held unit when another unit sor
   assert.equal(driverManager.getDockStatuses().length, 2, 'held dock took its unit back');
 });
 
+await test('C4e2. an extra returns to its held dock while the primary is disconnected', async () => {
+  const { usb, driverManager, serversByIndex, drivers, present, connected } = setupCoord(2);
+  usb.discovery.serial = (path) => (path.includes('293') ? 'SN293' : 'SNPRIMARY');
+  present.add(DEFAULT_MODEL.id);
+  present.add(MIRABOX_293_MODEL.id);
+  await driverManager.tryRealConnect();
+  await driverManager.__scanOnce();
+  serversByIndex.get(1)!.childServer.hasClient = true;
+
+  const primary = drivers.get(DEFAULT_MODEL.id)!;
+  const extra = drivers.get(MIRABOX_293_MODEL.id)!;
+  primary.emit('disconnect');
+  extra.emit('disconnect');
+  await flush();
+  present.delete(DEFAULT_MODEL.id);
+
+  await driverManager.tryRealConnect();
+  assert.equal(driverManager.getCurrentDriver(), null, 'primary cannot claim the held extra');
+  await driverManager.__scanOnce();
+  assert.equal(
+    connected.filter(([index]) => index === 1).length,
+    2,
+    'extra reattached to its dock',
+  );
+
+  present.add(DEFAULT_MODEL.id);
+  await driverManager.tryRealConnect();
+  assert.equal(
+    driverManager.getCurrentDriver()?.model.id,
+    DEFAULT_MODEL.id,
+    'primary reclaimed its slot',
+  );
+  assert.equal(driverManager.getDockStatuses().length, 2, 'both docks retained');
+  await driverManager.setMultiDeck(false, 1);
+});
+
 await test("C4f. a 'reopen' tuning change rebuilds a held dock", async () => {
   const { usb, driverManager, serversByIndex, drivers, present } = setupCoord(2);
   usb.discovery.serial = (path) => (path.includes('293') ? 'SN293' : null);

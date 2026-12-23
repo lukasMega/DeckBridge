@@ -133,34 +133,36 @@ export class DockScanner {
     await this.scanForDocks();
   }
 
-  private scanTarget(): PrimaryUnit | null {
-    if (this.maxDocks <= 1) return null; // single-deck default: never dock a second unit
-    if (this.deps.getShuttingDown()) return null;
-    if (this.deps.getDriverMode() !== 'real') return null;
-    if (this.deps.isProbeInFlight()) return null;
-    if (!this.deps.coraDockFactory) return null;
-    if (this.createInFlight) return null;
-    return this.deps.getRealDriver();
+  private canScan(): boolean {
+    return (
+      this.maxDocks > 1 &&
+      !this.deps.getShuttingDown() &&
+      this.deps.getDriverMode() === 'real' &&
+      !this.deps.isProbeInFlight() &&
+      !!this.deps.coraDockFactory &&
+      !this.createInFlight &&
+      (this.deps.getRealDriver() !== null || this.held.size > 0)
+    );
   }
 
   private async scanForDocks(): Promise<void> {
     if (this.scanInFlight) return;
-    if (this.scanTarget() === null) return;
+    if (!this.canScan()) return;
     this.scanInFlight = true;
     try {
       const enumerateMs = await this.deps.discovery.scan();
       log('debug', 'coord', `worker enumerate took ${enumerateMs}ms`);
 
       // State can change while the worker is blocked inside native discovery.
-      const currentRealDriver = this.scanTarget();
-      if (currentRealDriver === null) return;
+      if (!this.canScan()) return;
+      const currentRealDriver = this.deps.getRealDriver();
 
       this.deps.onScanned();
       // Full pool still scans (above): the picker must see a third deck to offer it.
       const full = this.freeIndices.length === 0;
       if (full && this.held.size === 0) return;
-      // Full pool: only a held dock's returning unit has somewhere to go.
-      const pick = this.pickUnclaimedPath(currentRealDriver, full);
+      // With a full pool or no primary, only reattach a held dock's unit.
+      const pick = this.pickUnclaimedPath(currentRealDriver, full || !currentRealDriver);
       if (!pick) return;
       this.createInFlight = true;
       try {
@@ -181,13 +183,13 @@ export class DockScanner {
    *  (open still in flight), its unit is indistinguishable from a duplicate, so skip
    *  that whole model rather than risk double-opening it. */
   private pickUnclaimedPath(
-    realDriver: PrimaryUnit,
+    realDriver: PrimaryUnit | null,
     heldOnly: boolean,
   ): { model: DeviceModel; hidPath: string } | null {
-    const primaryPath = realDriver.hidPath;
+    const primaryPath = realDriver?.hidPath;
     const claimed = new Set<string>([...this.units.values()].map((u) => u.hidPath));
     if (primaryPath) claimed.add(primaryPath);
-    const skipModelId = primaryPath ? null : realDriver.model.id;
+    const skipModelId = primaryPath || !realDriver ? null : realDriver.model.id;
 
     let pick: { model: DeviceModel; hidPath: string } | null = null;
     // Pure snapshot filtering. Native discovery already completed inside the
@@ -376,6 +378,11 @@ export class DockScanner {
     const serial = this.deps.discovery.serial(hidPath);
     const key = deviceKeyFor(hidPath, serial, sharedSerialModelId(model));
     return [...this.held].find(([, held]) => held === key)?.[0] ?? null;
+  }
+
+  /** Held devices belong to their original dock, never the primary probe. */
+  isHeld(model: DeviceModel, hidPath: string): boolean {
+    return this.heldIndex(model, hidPath) !== null;
   }
 
   /** Give a replugged unit back to the dock that waited for it. */
