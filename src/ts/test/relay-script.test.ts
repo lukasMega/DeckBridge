@@ -1,6 +1,6 @@
 import assert from 'tjs:assert';
 import { platformName } from '../src/infra/os-utils.js';
-import { deviceScript } from '../src/web/server/relay-script-device.js';
+import { deviceScript, relayNames } from '../src/web/server/relay-script-device.js';
 import { test, testAsync, summaryExit } from './helpers/harness.js';
 
 /* eslint-disable sonarjs/no-hardcoded-ip -- fixture address, nothing is contacted */
@@ -101,6 +101,63 @@ test('device script offers automatic start with a LaunchAgent and a systemd user
   }
 });
 
+test('dock 0 keeps the original names', () => {
+  assert.deepEqual(relayNames(0), {
+    dir: '.deckbridge-relay',
+    plist: 'dev.deckbridge.relay.plist',
+    label: 'dev.deckbridge.relay',
+    unit: 'deckbridge-relay.service',
+    container: 'deckbridge-relay',
+    name: 'DeckBridge Relay',
+  });
+  const s = deviceScript(D);
+  for (const line of [
+    'DIR="$HOME/.deckbridge-relay"',
+    "LABEL='dev.deckbridge.relay'",
+    "UNIT_NAME='deckbridge-relay.service'",
+    'PLIST="$HOME/Library/LaunchAgents/dev.deckbridge.relay.plist"',
+    "CTR_NAME='deckbridge-relay'",
+    "RELAY_NAME='DeckBridge Relay'",
+  ]) {
+    assert.ok(s.includes(line), line);
+  }
+});
+
+test('dock 1 only differs by names, target port and relay name', () => {
+  const n = relayNames(1);
+  assert.equal(n.dir, '.deckbridge-relay-1');
+  assert.equal(n.label, 'dev.deckbridge.relay.1');
+  assert.equal(n.plist, 'dev.deckbridge.relay.1.plist');
+  assert.equal(n.unit, 'deckbridge-relay-1.service');
+  assert.equal(n.container, 'deckbridge-relay-1');
+  assert.equal(n.name, 'DeckBridge Relay 2');
+  const s = deviceScript({ ...D, targetPort: 5345, dock: 1 });
+  assert.ok(s.includes("TARGET_PORT='5345'"));
+  assert.ok(s.includes("RELAY_NAME='DeckBridge Relay 2'"));
+  const mapped = s
+    .replaceAll('deckbridge-relay-1', 'deckbridge-relay')
+    .replaceAll('dev.deckbridge.relay.1', 'dev.deckbridge.relay')
+    .replaceAll("'5345'", "'5343'")
+    .replaceAll('DeckBridge Relay 2', 'DeckBridge Relay');
+  assert.equal(mapped, deviceScript(D));
+  assert.throws(() => deviceScript({ ...D, dock: 4 }));
+  assert.throws(() => deviceScript({ ...D, dock: -1 }));
+  assert.throws(() => deviceScript({ ...D, dock: 1.5 }));
+});
+
+test('device script refuses to share the device with another relay, except in a container', () => {
+  const s = deviceScript(D);
+  assert.ok(
+    s.includes(
+      'Port $p is in use on this device (another relay or program). One device runs one relay; use another device or a container.',
+    ),
+  );
+  assert.ok(s.includes('for p in 5343 5344; do'));
+  assert.ok(s.includes('[ -z "$CONTAINER" ] || return 0'));
+  // After stop_old, so the dock's own old relay does not block it.
+  assert.equal(s.split('stop_old\n  check_ports').length - 1, 2);
+});
+
 test('device script refuses a value that could inject shell', () => {
   assert.throws(() => deviceScript({ ...D, version: "1.0.0'; id; '" }));
   assert.throws(() => deviceScript({ ...D, target: '1.2.3.4; id' }));
@@ -177,6 +234,26 @@ await testAsync('device script passes sh -n', async () => {
   if (!hasSh) return;
   const r = await run(['sh', '-n'], deviceScript(D));
   assert.equal(r.code, 0, r.out);
+});
+
+await testAsync('port_busy sees a listener and treats a free port as free', async () => {
+  if (!hasSh) return;
+  const script = deviceScript(D);
+  const fn = script.slice(script.indexOf('port_busy() {'), script.indexOf('# The app dials'));
+  const server = await tjs.listen('tcp', '127.0.0.1', 0);
+  const { localPort: busy } = await server.opened;
+  try {
+    const probe = async (port: number): Promise<number> =>
+      (
+        await run(['sh'], `${fn}\nif port_busy ${port}; then echo busy; else echo free; fi\n`)
+      ).out.includes('busy')
+        ? 1
+        : 0;
+    assert.equal(await probe(busy), 1);
+    assert.equal(await probe(1), 0);
+  } finally {
+    server.close();
+  }
 });
 
 await testAsync('device script passes shellcheck when installed', async () => {

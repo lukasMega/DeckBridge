@@ -7,12 +7,15 @@ export interface Answers {
   where?: 'here' | 'elsewhere';
   otherDevice?: boolean;
   route?: PairingRoute;
+  /** Dock the fix is for; only asked with 2+ docks, else dock 0. */
+  dock?: number;
 }
 export type ScreenId =
   | 'version'
   | 'where'
   | 'why'
   | 'device'
+  | 'dock'
   | 'choose'
   | 'setup'
   | 'add'
@@ -22,8 +25,9 @@ export type ScreenId =
 // wsl and downgrade end at setup: the WSL checklist already has "add IP" and "paired".
 const ADD_ROUTES: ReadonlySet<PairingRoute> = new Set(['device', 'container', 'orbstack']);
 
-/** Ordered screens for the answers so far; the last one is where the user is or may go next. */
-export function screens(a: Answers): ScreenId[] {
+/** Ordered screens for the answers so far; the last one is where the user is or may go next.
+ *  `multi`: 2+ docks, so the fix needs a dock first. */
+export function screens(a: Answers, multi = false): ScreenId[] {
   const out: ScreenId[] = ['version'];
   if (a.version === undefined) return out;
   if (a.version === 'old') return [...out, 'done-old'];
@@ -32,6 +36,10 @@ export function screens(a: Answers): ScreenId[] {
   if (a.where === 'elsewhere') return [...out, 'done-elsewhere'];
   out.push('why', 'device');
   if (a.otherDevice === undefined) return out;
+  if (multi) {
+    out.push('dock');
+    if (a.dock === undefined) return out;
+  }
   out.push('choose');
   if (a.route === undefined || a.route === 'none') return out;
   out.push('setup');

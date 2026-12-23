@@ -5,9 +5,23 @@
 /** `none`: not set up. `downgrade`: user runs app 7.6.0. The rest run a relay elsewhere. */
 export type PairingRoute = 'none' | 'downgrade' | 'wsl' | 'device' | 'container' | 'orbstack';
 
+/** One dock's route state; the top-level fields of PairingRouteStatus repeat dock 0. */
+export interface PairingDockStatus {
+  dock: number;
+  route: PairingRoute;
+  relayIp: string | null;
+  relayVersion: string | null;
+  versionMismatch: boolean;
+  announcedAt: number | null;
+  relay: RelayProgress | null;
+  /** The Stream Deck app holds a session through this dock. */
+  paired: boolean;
+}
+
 export interface PairingRouteStatus {
   /** False on Linux (and in the demo): every wizard entry point stays hidden. */
   supported: boolean;
+  /** Dock 0's route; `docks` has every dock that is running or has a saved route. */
   route: PairingRoute;
   /** Installed Stream Deck app version as read from disk, e.g. '7.6.1' or '7.6.1.23015'. */
   elgatoVersion: string | null;
@@ -25,6 +39,8 @@ export interface PairingRouteStatus {
   paired: boolean;
   /** The user closed the auto-opened wizard; it never auto-opens again. */
   wizardDismissed: boolean;
+  /** Sorted by dock index. */
+  docks: PairingDockStatus[];
 }
 
 export interface PairingProbe {
@@ -57,6 +73,8 @@ export interface PairingProbe {
 
 export interface PairingRouteRequest {
   route: PairingRoute;
+  /** Dock index; absent = 0. */
+  dock?: number;
 }
 
 /** `offline` is computed by DeckBridge from the heartbeat gap; the script never sends it. */

@@ -2,7 +2,8 @@
 import assert from 'tjs:assert';
 import { PersistedSettings } from '../src/infra/settings.js';
 import { settingsPath, loadSettings, saveSettings } from '../src/infra/settings-store.js';
-import type { Settings } from '../src/infra/settings-store.js';
+import type { PairingRouteSettings, Settings } from '../src/infra/settings-store.js';
+import { pairingRouteEntry, stripPairingTokens } from '../src/infra/settings-sanitize.js';
 import { testAsync as test, summary } from './helpers/harness.js';
 import { makePage } from './helpers/pages.js';
 
@@ -373,8 +374,8 @@ const TOKEN = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
 await test('pairingRoute defaults to none and writes nothing', async () => {
   const dir = `${ROOT}/pairing-default`;
   const settings = new PersistedSettings(dir);
-  assert.deepEqual(settings.pairingRoute, { route: 'none' });
-  settings.setPairingRoute({ route: 'none' });
+  assert.deepEqual(settings.pairingRoute, {});
+  settings.setPairingRoute({ docks: { '0': { route: 'none' } } });
   await settings.flush();
   const onDisk = await loadSettings(dir);
   assert.equal(onDisk.pairingRoute, undefined);
@@ -383,13 +384,13 @@ await test('pairingRoute defaults to none and writes nothing', async () => {
 
 await test('pairingRoute round-trips through persist() and load()', async () => {
   const dir = `${ROOT}/pairing-roundtrip`;
-  const route = {
-    route: 'device',
-    wslLastIp: '172.20.1.5',
-    token: TOKEN,
-    relayIp: '192.168.1.40',
+  const route: PairingRouteSettings = {
+    docks: {
+      '0': { route: 'device', wslLastIp: '172.20.1.5', token: TOKEN, relayIp: '192.168.1.40' },
+      '1': { route: 'orbstack', token: 'f'.repeat(32) },
+    },
     wizardDismissed: true,
-  } as const;
+  };
   const settings = new PersistedSettings(dir);
   settings.setPairingRoute(route);
   await settings.flush();
@@ -410,18 +411,20 @@ await test('load() migrates a legacy wslRelay section', async () => {
     await saveSettings({ wslRelay: { enabled, lastIp: '172.20.1.5' } }, dir);
     const settings = new PersistedSettings(dir);
     await settings.load();
-    assert.deepEqual(settings.pairingRoute, { route, wslLastIp: '172.20.1.5' });
+    assert.deepEqual(settings.pairingRoute, {
+      docks: { '0': { route, wslLastIp: '172.20.1.5' } },
+    });
     settings.persist();
     await settings.flush();
     const onDisk = await loadSettings(dir);
     assert.equal(onDisk.wslRelay, undefined, 'rewritten without the legacy key');
-    assert.equal(onDisk.pairingRoute?.route, route);
+    assert.equal(onDisk.pairingRoute?.docks?.['0']?.route, route);
   }
   const dir = `${ROOT}/pairing-migrate-noip`;
   await saveSettings({ wslRelay: { enabled: true } }, dir);
   const settings = new PersistedSettings(dir);
   await settings.load();
-  assert.deepEqual(settings.pairingRoute, { route: 'wsl' });
+  assert.deepEqual(settings.pairingRoute, { docks: { '0': { route: 'wsl' } } });
 });
 
 await test('load() drops a malformed legacy wslRelay and a bad lastIp alone', async () => {
@@ -430,21 +433,24 @@ await test('load() drops a malformed legacy wslRelay and a bad lastIp alone', as
     await saveSettings({ wslRelay: bad } as unknown as Settings, dir);
     const settings = new PersistedSettings(dir);
     await settings.load();
-    assert.deepEqual(settings.pairingRoute, { route: 'none' }, JSON.stringify(bad));
+    assert.deepEqual(settings.pairingRoute, {}, JSON.stringify(bad));
   }
   const dir = `${ROOT}/pairing-legacy-badip`;
   await saveSettings({ wslRelay: { enabled: true, lastIp: 'not an ip' } }, dir);
   const settings = new PersistedSettings(dir);
   await settings.load();
-  assert.deepEqual(settings.pairingRoute, { route: 'wsl' });
+  assert.deepEqual(settings.pairingRoute, { docks: { '0': { route: 'wsl' } } });
 });
 
 await test('a saved pairingRoute wins over a legacy wslRelay', async () => {
   const dir = `${ROOT}/pairing-wins`;
-  await saveSettings({ pairingRoute: { route: 'downgrade' }, wslRelay: { enabled: true } }, dir);
+  await saveSettings(
+    { pairingRoute: { route: 'downgrade' }, wslRelay: { enabled: true } } as unknown as Settings,
+    dir,
+  );
   const settings = new PersistedSettings(dir);
   await settings.load();
-  assert.deepEqual(settings.pairingRoute, { route: 'downgrade' });
+  assert.deepEqual(settings.pairingRoute, { docks: { '0': { route: 'downgrade' } } });
 });
 
 await test('load() drops an invalid route, IP or token', async () => {
@@ -453,18 +459,103 @@ await test('load() drops an invalid route, IP or token', async () => {
     await saveSettings({ pairingRoute: bad } as unknown as Settings, dir);
     const settings = new PersistedSettings(dir);
     await settings.load();
-    assert.deepEqual(settings.pairingRoute, { route: 'none' }, JSON.stringify(bad));
+    assert.deepEqual(settings.pairingRoute, {}, JSON.stringify(bad));
   }
   const dir = `${ROOT}/pairing-bad-fields`;
   await saveSettings(
     {
       pairingRoute: { route: 'device', wslLastIp: 'nope', token: 'XYZ', relayIp: 'relay.local' },
-    },
+    } as unknown as Settings,
     dir,
   );
   const settings = new PersistedSettings(dir);
   await settings.load();
-  assert.deepEqual(settings.pairingRoute, { route: 'device' });
+  assert.deepEqual(settings.pairingRoute, { docks: { '0': { route: 'device' } } });
+});
+
+await test('the old flat record becomes dock 0; wizardDismissed stays top-level', async () => {
+  const dir = `${ROOT}/pairing-flat`;
+  await saveSettings(
+    {
+      pairingRoute: {
+        route: 'device',
+        token: TOKEN,
+        relayIp: '192.168.1.40',
+        wslLastIp: '172.20.1.5',
+        wizardDismissed: true,
+      },
+    } as unknown as Settings,
+    dir,
+  );
+  const settings = new PersistedSettings(dir);
+  await settings.load();
+  assert.deepEqual(settings.pairingRoute, {
+    wizardDismissed: true,
+    docks: {
+      '0': { route: 'device', token: TOKEN, relayIp: '192.168.1.40', wslLastIp: '172.20.1.5' },
+    },
+  });
+});
+
+await test('load() keeps good dock rows and drops bad keys and rows', async () => {
+  const dir = `${ROOT}/pairing-docks`;
+  await saveSettings(
+    {
+      pairingRoute: {
+        docks: {
+          '0': { route: 'wsl', wslLastIp: '172.20.1.5' },
+          '1': { route: 'device', token: TOKEN, relayIp: '192.168.1.41' },
+          '2': { route: 'bogus' },
+          '3': 'x',
+          '4': { route: 'device' },
+          '-1': { route: 'device' },
+          '01': { route: 'device' },
+          '1.5': { route: 'device' },
+          a: { route: 'device' },
+        },
+      },
+    } as unknown as Settings,
+    dir,
+  );
+  const settings = new PersistedSettings(dir);
+  await settings.load();
+  assert.deepEqual(settings.pairingRoute, {
+    docks: {
+      '0': { route: 'wsl', wslLastIp: '172.20.1.5' },
+      '1': { route: 'device', token: TOKEN, relayIp: '192.168.1.41' },
+    },
+  });
+  await saveSettings({ pairingRoute: { docks: [1] } } as unknown as Settings, dir);
+  await settings.load();
+  assert.deepEqual(settings.pairingRoute, {});
+});
+
+await test('the entry is omitted only while there is no dismissal and every dock is a bare none', () => {
+  assert.deepEqual(pairingRouteEntry({}), {});
+  assert.deepEqual(pairingRouteEntry({ docks: { '0': { route: 'none' } } }), {});
+  const kept = { docks: { '0': { route: 'none' as const, token: TOKEN } } };
+  assert.deepEqual(pairingRouteEntry(kept), { pairingRoute: kept });
+  assert.deepEqual(pairingRouteEntry({ wizardDismissed: true }), {
+    pairingRoute: { wizardDismissed: true },
+  });
+});
+
+await test('json() and stripPairingTokens drop the token of every dock, not the rest', () => {
+  const settings = new PersistedSettings(`${ROOT}/pairing-json`);
+  settings.setPairingRoute({
+    docks: {
+      '0': { route: 'device', token: TOKEN },
+      '1': { route: 'orbstack', token: 'f'.repeat(32), relayIp: '192.168.1.41' },
+    },
+  });
+  const out = JSON.parse(settings.json()) as { pairingRoute: PairingRouteSettings };
+  assert.ok(!settings.json().includes(TOKEN) && !settings.json().includes('f'.repeat(32)));
+  assert.deepEqual(out.pairingRoute.docks?.['1'], { route: 'orbstack', relayIp: '192.168.1.41' });
+  assert.equal(settings.pairingRoute.docks?.['0']?.token, TOKEN, 'the live settings keep it');
+  const flat = { route: 'device', token: TOKEN };
+  assert.deepEqual(stripPairingTokens(flat), { route: 'device' });
+  const clean = { docks: { '0': { route: 'none' } } };
+  assert.equal(stripPairingTokens(clean), clean, 'nothing to strip returns the same object');
 });
 
 console.log('\nPersistedSettings — saved pages');
@@ -559,6 +650,72 @@ await test('an unknown device field survives load + persist', async () => {
   settings.persist();
   await settings.flush();
   assert.equal((await loadSettings(dir)).devices?.[0]?.['futureField' as never], 7);
+});
+
+console.log('\nPersistedSettings.load() — device rows');
+
+function row(deviceKey: string, mdnsServiceName: string) {
+  return {
+    deviceKey,
+    mdnsServiceName,
+    macAddress: '02:00:00:00:00:01',
+    dockSerial: 'A7FZA5190I6oAA',
+    childSerial: 'A7FZA5191I6oNQ',
+  };
+}
+
+await test('load() keeps the first of duplicate keys and drops invalid/unstable rows', async () => {
+  const dir = `${ROOT}/dedupe`;
+  await saveSettings(
+    {
+      devices: [
+        row('usb:DUP', 'first'),
+        row('usb:DUP', 'second'),
+        row('IOService:/path', 'volatile'),
+        { deviceKey: 'usb:BAD' },
+      ],
+    } as never,
+    dir,
+  );
+  const settings = new PersistedSettings(dir);
+  await settings.load();
+  settings.persist();
+  await settings.flush();
+  const keys = (await loadSettings(dir)).devices?.map((d) => d.deviceKey);
+  assert.deepEqual(keys, ['usb:DUP']);
+  assert.equal(settings.entryFor('usb:DUP')?.mdnsServiceName, 'first');
+});
+
+await test('load() merges a 293S bare + suffixed pair after validation', async () => {
+  const dir = `${ROOT}/shared-serial`;
+  const base = { macAddress: '02:00:00:00:00:02', childSerial: 'A7FZA5191IfiNQ' };
+  await saveSettings(
+    {
+      devices: [
+        {
+          ...base,
+          deviceKey: 'usb:355499441494',
+          dockSerial: 'A7FZA5190IfiAA',
+          mdnsServiceName: 'Network Mirabox 293S',
+        },
+        {
+          ...base,
+          deviceKey: 'usb:355499441494:mirabox-293s',
+          dockSerial: 'A7FZA5190I6oAA',
+          mdnsServiceName: 'Network Stream Deck',
+          pairedAt: '2026-09-28T10:00:00Z',
+        },
+      ],
+    },
+    dir,
+  );
+  const settings = new PersistedSettings(dir);
+  await settings.load();
+  const id = settings.getOrCreateIdentity('usb:355499441494:mirabox-293s', 'Network Stream Deck');
+  assert.equal(id.dockSerial, 'A7FZA5190I6oAA', 'the paired serial survives');
+  assert.equal(id.mdnsServiceName, 'Network Mirabox 293S');
+  assert.equal(settings.entryFor('usb:355499441494'), undefined, 'bare row gone');
+  await settings.flush();
 });
 
 summary();

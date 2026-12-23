@@ -1,6 +1,7 @@
 // The relay installer for another Linux/macOS device and the OrbStack VM (issue #257). One
 // `curl | sh` from the wizard downloads the release, verifies it, runs the relay and reports
 // stages to DeckBridge's script listener.
+import { MAX_DOCKS } from '../../shared/types.js';
 import { RELAY_SCRIPT_PATH } from './relay-script.js';
 
 export const RELAY_EVENT_PATH = '/relay/event';
@@ -19,6 +20,30 @@ export interface DeviceScriptParams {
   /** The script listener's port (RelayScriptServer). */
   scriptPort: number;
   token: string;
+  /** Dock index the relay serves; names the install so docks do not overwrite each other. */
+  dock?: number;
+}
+
+/** Everything the script names on the device. Dock 0 keeps the original strings, so relays
+ *  installed before multi-deck stay manageable; dock i > 0 gets a suffix. */
+export function relayNames(dock: number): {
+  dir: string;
+  plist: string;
+  label: string;
+  unit: string;
+  container: string;
+  name: string;
+} {
+  const dash = dock === 0 ? '' : `-${dock}`;
+  const label = dock === 0 ? 'dev.deckbridge.relay' : `dev.deckbridge.relay.${dock}`;
+  return {
+    dir: `.deckbridge-relay${dash}`,
+    plist: `${label}.plist`,
+    label,
+    unit: `deckbridge-relay${dash}.service`,
+    container: `deckbridge-relay${dash}`,
+    name: dock === 0 ? 'DeckBridge Relay' : `DeckBridge Relay ${dock + 1}`,
+  };
 }
 
 function validPort(n: number): boolean {
@@ -33,6 +58,11 @@ export function deviceScript(p: DeviceScriptParams): string {
   if (!validPort(p.targetPort)) throw new Error('relay script: bad target port');
   if (!validPort(p.scriptPort)) throw new Error('relay script: bad script port');
   if (!TOKEN_RE.test(p.token)) throw new Error('relay script: bad token');
+  const dock = p.dock ?? 0;
+  if (!Number.isInteger(dock) || dock < 0 || dock >= MAX_DOCKS) {
+    throw new Error('relay script: bad dock');
+  }
+  const n = relayNames(dock);
   const eventUrl = `http://${p.target}:${p.scriptPort}${RELAY_EVENT_PATH}`;
   const selfUrl = `http://${p.target}:${p.scriptPort}${RELAY_SCRIPT_PATH}`;
   // Everything runs inside main(), called last: a cut-off download executes nothing. Messages sent
@@ -51,10 +81,13 @@ EVENT_URL='${eventUrl}'
 TOKEN='${p.token}'
 SELF_URL='${selfUrl}?t=${p.token}'
 BASE='${RELEASE_BASE}/deckbridge-v${version}'
-DIR="$HOME/.deckbridge-relay"
-PLIST="$HOME/Library/LaunchAgents/dev.deckbridge.relay.plist"
-UNIT="$HOME/.config/systemd/user/deckbridge-relay.service"
-CTR_NAME=deckbridge-relay
+DIR="$HOME/${n.dir}"
+LABEL='${n.label}'
+UNIT_NAME='${n.unit}'
+PLIST="$HOME/Library/LaunchAgents/${n.plist}"
+UNIT="$HOME/.config/systemd/user/$UNIT_NAME"
+CTR_NAME='${n.container}'
+RELAY_NAME='${n.name}'
 STEP=starting
 PLATFORM=unknown
 SELF_IP=
@@ -132,6 +165,23 @@ stop_old() {
     # Only a relay: after a reboot the stale pid may belong to anything.
     *'deckbridge relay'* | *deckbridge-relay.mjs*) kill "$old" 2>/dev/null || true; sleep 1 ;;
   esac
+}
+
+# True when something listens on TCP port $1; without any of the tools the port counts as free.
+port_busy() {
+  if command -v ss >/dev/null 2>&1; then ss -ltn 2>/dev/null | grep -q "[:.]$1 "
+  elif command -v lsof >/dev/null 2>&1; then lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
+  elif command -v nc >/dev/null 2>&1; then nc -z 127.0.0.1 "$1" >/dev/null 2>&1
+  else return 1
+  fi
+}
+
+# The app dials 5343 on the relay's IP, so a device (one IP) can run one relay. A container has its own IP.
+check_ports() {
+  [ -z "$CONTAINER" ] || return 0
+  for p in 5343 5344; do
+    if port_busy "$p"; then fail "Port $p is in use on this device (another relay or program). One device runs one relay; use another device or a container."; fi
+  done
 }
 
 detect() {
@@ -229,7 +279,8 @@ run_relay() {
   event starting
   [ "$(uname -s)" = Darwin ] && echo "Allow incoming connections when macOS asks."
   stop_old
-  start_relay --target "$TARGET" --target-port "$TARGET_PORT" --no-advertise --name "DeckBridge Relay" </dev/null &
+  check_ports
+  start_relay --target "$TARGET" --target-port "$TARGET_PORT" --no-advertise --name "$RELAY_NAME" </dev/null &
   RELAY_PID=$!
   echo "$RELAY_PID" > "$DIR/relay.pid"
   sleep 2
@@ -257,7 +308,7 @@ run_container() {
   container rm -f "$CTR_NAME" >/dev/null 2>&1 || true
   : > "$DIR/.container"
   CTR_UP=1
-  container run -d --name "$CTR_NAME" --memory 256M -v "$DIR:/relay" ubuntu:24.04 "/relay/$VERSION-linux/deckbridge" relay --target "$TARGET" --target-port "$TARGET_PORT" --no-advertise --name "DeckBridge Relay" >/dev/null || fail "Could not start the container. Run: container system start"
+  container run -d --name "$CTR_NAME" --memory 256M -v "$DIR:/relay" ubuntu:24.04 "/relay/$VERSION-linux/deckbridge" relay --target "$TARGET" --target-port "$TARGET_PORT" --no-advertise --name "$RELAY_NAME" >/dev/null || fail "Could not start the container. Run: container system start"
   kill "$HB_PID" 2>/dev/null || true
   HB_PID=
   sleep 2
@@ -287,7 +338,7 @@ ask_autostart() {
 
 stop_service() {
   if [ -f "$PLIST" ]; then launchctl bootout "gui/$(id -u)" "$PLIST" >/dev/null 2>&1 || true; rm -f "$PLIST"; fi
-  if [ -f "$UNIT" ]; then systemctl --user disable --now deckbridge-relay.service >/dev/null 2>&1 || true; rm -f "$UNIT"; fi
+  if [ -f "$UNIT" ]; then systemctl --user disable --now "$UNIT_NAME" >/dev/null 2>&1 || true; rm -f "$UNIT"; fi
 }
 
 # The service runs a saved copy of this script (--service): at boot DeckBridge may not be up to serve it.
@@ -297,6 +348,7 @@ install_service() {
   [ -z "$NODE" ] || flag=--node
   [ -z "$CONTAINER" ] || flag=--container
   stop_old
+  check_ports
   fetch "$SELF_URL" "$DIR/relay.sh" || return 1
   chmod 600 "$DIR/relay.sh"
   if [ "$(uname -s)" = Darwin ]; then
@@ -306,7 +358,7 @@ install_service() {
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>Label</key><string>dev.deckbridge.relay</string>
+<key>Label</key><string>$LABEL</string>
 <key>ProgramArguments</key><array><string>/bin/sh</string><string>$DIR/relay.sh</string><string>--service</string>\${flag:+<string>$flag</string>}</array>
 <key>EnvironmentVariables</key><dict><key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
 <key>RunAtLoad</key><true/>
@@ -331,7 +383,7 @@ RestartSec=10
 [Install]
 WantedBy=default.target
 EOF
-    if systemctl --user daemon-reload && systemctl --user enable --now deckbridge-relay.service >/dev/null 2>&1; then
+    if systemctl --user daemon-reload && systemctl --user enable --now "$UNIT_NAME" >/dev/null 2>&1; then
       # Lets the user service start at boot, before anyone logs in.
       loginctl enable-linger "$(id -un)" >/dev/null 2>&1 || true
     else

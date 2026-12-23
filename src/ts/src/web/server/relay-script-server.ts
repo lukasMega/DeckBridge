@@ -22,12 +22,13 @@ async function resolveListenPort(preferred: number): Promise<number> {
 
 export interface RelayScriptServerOptions {
   listenIp: string;
-  /** The live script token; null while no script route is selected (everything then 404s). */
-  token: () => string | null;
+  /** The live script tokens, one per dock with a script route; empty while none is selected
+   *  (everything then 404s). */
+  tokens: () => { dock: number; token: string }[];
   /** Read per request: the LAN IP and version are only known after startup. */
-  script: (ctx: { token: string; port: number }) => string | null;
+  script: (ctx: { token: string; port: number; dock: number }) => string | null;
   /** `ip` is the socket peer, not a body field. */
-  onEvent: (ev: Omit<RelayEventBody, 't'>, ip: string) => void;
+  onEvent: (ev: Omit<RelayEventBody, 't'>, ip: string, dock: number) => void;
   now?: () => number;
   log?: (level: 'info' | 'warn', message: string) => void;
 }
@@ -90,28 +91,33 @@ export class RelayScriptServer {
 
   private async handle(req: Request, remote: string): Promise<Response> {
     const url = new URL(req.url);
-    const token = this.opts.token();
-    if (token === null) return new Response(null, { status: 404 });
+    const tokens = this.opts.tokens();
+    if (tokens.length === 0) return new Response(null, { status: 404 });
     if (req.method === 'GET' && url.pathname === RELAY_SCRIPT_PATH) {
-      return this.serveScript(token, url.searchParams.get('t'));
+      return this.serveScript(tokens, url.searchParams.get('t'));
     }
     if (req.method === 'POST' && url.pathname === RELAY_EVENT_PATH) {
-      return this.takeEvent(req, token, remote);
+      return this.takeEvent(req, tokens, remote);
     }
     return new Response(null, { status: 404 });
   }
 
-  private serveScript(token: string, given: string | null): Response {
+  private serveScript(tokens: { dock: number; token: string }[], given: string | null): Response {
     // 404, not 403: an unauthorized probe learns nothing about the route.
-    if (!tokenMatches(given, token)) return new Response(null, { status: 404 });
-    const body = this.opts.script({ token, port: this.port ?? RELAY_SCRIPT_PORT });
+    const hit = tokens.find((t) => tokenMatches(given, t.token));
+    if (hit === undefined) return new Response(null, { status: 404 });
+    const body = this.opts.script({ ...hit, port: this.port ?? RELAY_SCRIPT_PORT });
     if (body === null) return new Response('DeckBridge has no LAN address yet\n', { status: 503 });
     return new Response(body, {
       headers: { 'Content-Type': 'text/x-shellscript; charset=utf-8', 'Cache-Control': 'no-store' },
     });
   }
 
-  private async takeEvent(req: Request, token: string, remote: string): Promise<Response> {
+  private async takeEvent(
+    req: Request,
+    tokens: { dock: number; token: string }[],
+    remote: string,
+  ): Promise<Response> {
     const ip = lanPeer(remote);
     if (ip === null) return new Response(null, { status: 403 });
     const declared = Number(req.headers.get('content-length') ?? 0);
@@ -120,7 +126,8 @@ export class RelayScriptServer {
     if (text.length > MAX_BODY_BYTES) return new Response(null, { status: 400 });
     const ev = parseRelayEvent(text);
     if (ev === null) return new Response(null, { status: 400 });
-    if (!tokenMatches(ev.t, token)) return new Response(null, { status: 403 });
+    const hit = tokens.find((t) => tokenMatches(ev.t, t.token));
+    if (hit === undefined) return new Response(null, { status: 403 });
     // After the token check, so a flood of bad tokens can't use up a real relay's budget.
     if (!this.limit.allow((this.opts.now ?? Date.now)()))
       return new Response(null, { status: 429 });
@@ -135,6 +142,7 @@ export class RelayScriptServer {
         ...(selfIp === undefined ? {} : { selfIp }),
       },
       ip,
+      hit.dock,
     );
     return new Response(null, { status: 204 });
   }

@@ -1,9 +1,10 @@
-// Builds the WSL relay (issue #257) and hooks it to the WebUI, settings and the primary dock;
+// Builds the WSL relay (issue #257) and hooks it to the WebUI, settings and its dock;
 // main/pairing-route-wiring.ts decides when it runs. Windows gets the real runner;
 // DECKBRIDGE_WSL_RELAY_MOCK=<scenario> gets a scripted one on any OS (mock builds only);
 // everything else is `supported: false` and spawns nothing.
 import type { ElgatoServer } from '../cora/primary-server.js';
 import { defaultCacheRoot } from '../infra/native-libs.js';
+import { dockRoute, withDockRoute, wslDock } from '../infra/pairing-route.js';
 import type { PersistedSettings } from '../infra/settings.js';
 import { WslRelay } from '../infra/wsl-relay.js';
 import type { WslRelayDeps, WslRunner } from '../infra/wsl-relay.js';
@@ -13,7 +14,7 @@ type WslRelayStatus = ReturnType<WslRelay['status']>;
 import { createWindowsWslRunner } from '../infra/wsl-relay-runner.js';
 import { relayTarget } from '../infra/wsl-relay-parse.js';
 import { log } from '../shared/logger.js';
-import { bindAddr, ELGATO_TCP_PORT } from '../shared/types.js';
+import { bindAddr, dockPrimaryPort } from '../shared/types.js';
 import type { WebUIServer } from '../web/server/index.js';
 import type { DriverManager } from './driver-manager.js';
 
@@ -23,8 +24,8 @@ const mockModule = __MOCK_BUILD__ ? await import('../infra/wsl-relay-mock.js') :
 export interface WslRelayWiringDeps {
   webui: WebUIServer;
   settings: PersistedSettings;
-  driverManager: Pick<DriverManager, 'on'>;
-  primaryDock: { readonly server: ElgatoServer; readonly childHasClient: boolean };
+  driverManager: Pick<DriverManager, 'on' | 'dock' | 'getDockStatuses'>;
+  primaryDock: { readonly server: ElgatoServer };
   /** The pairing route's reaction to every relay status change (the relay IP follows it). */
   onStatus: (s: WslRelayStatus) => void;
 }
@@ -59,16 +60,24 @@ export function wireWslRelay(
   runner: WslRunner | null,
   lanIp: () => string,
 ): WslRelayWiring {
-  const { webui, settings, driverManager, primaryDock } = deps;
+  const { webui, settings, driverManager } = deps;
+  // The dock that owns the WSL route; 0 while none does (the relay is off then anyway).
+  const owner = (): number => wslDock(settings.pairingRoute) ?? 0;
   const relayDeps: WslRelayDeps = {
     runner,
     version: __VERSION__,
     cacheDir: settings.cacheRoot ?? defaultCacheRoot(),
     hostIps,
     target: () => relayTarget(bindAddr(), lanIp()),
-    targetPort: ELGATO_TCP_PORT,
-    lastIp: () => settings.pairingRoute.wslLastIp,
-    saveLastIp: (ip) => settings.setPairingRoute({ ...settings.pairingRoute, wslLastIp: ip }),
+    targetPort: () => dockPrimaryPort(owner()),
+    lastIp: () => dockRoute(settings.pairingRoute, owner()).wslLastIp,
+    saveLastIp: (ip) =>
+      settings.setPairingRoute(
+        withDockRoute(settings.pairingRoute, owner(), {
+          ...dockRoute(settings.pairingRoute, owner()),
+          wslLastIp: ip,
+        }),
+      ),
     log: (level, message) => log(level, 'wsl-relay', message),
     onStatus: (s) => {
       webui.wslRelay.publish(s);
@@ -78,7 +87,8 @@ export function wireWslRelay(
     zipOverride: tjs.env.DECKBRIDGE_WSL_RELAY_ZIP || undefined,
   };
   const relay = new WslRelay(relayDeps);
-  const syncPaired = (): void => relay.setPaired(primaryDock.childHasClient);
+  const syncPaired = (): void =>
+    relay.setPaired(driverManager.dock(owner())?.cora.childHasClient ?? false);
   driverManager.on('changed', syncPaired);
 
   const setEnabled = async (on: boolean): Promise<WslRelayStatus> => {

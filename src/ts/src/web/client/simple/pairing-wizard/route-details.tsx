@@ -17,6 +17,7 @@ import type {
 import { CopyChip } from '../controls.js';
 import { wslRelayFailed } from '../wsl-relay-steps.js';
 import { KINDS, NodeHint, useRelayCommand } from './device-setup.js';
+import { dockPort } from './dock-status.js';
 import {
   appLine,
   buildLine,
@@ -27,7 +28,7 @@ import {
   seenAgo,
   uninstallCommand,
 } from './route-details-model.js';
-import { ORBSTACK_MACHINE, orbstackCommands } from './vm-commands.js';
+import { orbstackCommands, orbstackMachine } from './vm-commands.js';
 
 function useNow(intervalMs: number): number {
   const [now, setNow] = useState(() => Date.now());
@@ -45,9 +46,9 @@ function useNow(intervalMs: number): number {
   return now;
 }
 
-function targetText(probe: PairingProbe | null): string {
+function targetText(probe: PairingProbe | null, port: number): string {
   if (probe === null) return '…';
-  return probe.lanIp === '' ? 'No LAN address' : `${probe.lanIp}:${probe.coraPort}`;
+  return probe.lanIp === '' ? 'No LAN address' : `${probe.lanIp}:${port}`;
 }
 
 function Row({
@@ -65,20 +66,22 @@ function Row({
 function ScriptCommands({
   route,
   probe,
+  dock,
 }: Readonly<{
   route: PairingRouteStatus['route'];
   probe: PairingProbe | null;
+  dock: number;
 }>): preact.JSX.Element {
   const [kind, setKind] = useState<RelayCommandKind>('curl');
   const isContainer = route === 'container';
   const fixed = isContainer ? 'container' : kind;
-  const run = useRelayCommand(route === 'orbstack' ? 'curl' : fixed);
+  const run = useRelayCommand(route === 'orbstack' ? 'curl' : fixed, dock);
   if (route === 'orbstack') {
-    const orbRun = orbstackCommands(probe, run)?.run ?? null;
+    const orbRun = orbstackCommands(probe, run, dock)?.run ?? null;
     return (
       <div class="addr-row">
         <CopyChip label="Run" value={orbRun ?? ''} cls="addr-chip" pending={orbRun === null} />
-        <CopyChip label="Remove" value={`orb delete ${ORBSTACK_MACHINE}`} cls="addr-chip" />
+        <CopyChip label="Remove" value={`orb delete ${orbstackMachine(dock)}`} cls="addr-chip" />
       </div>
     );
   }
@@ -104,7 +107,12 @@ function ScriptCommands({
           pending={uninstall === null}
         />
         {isContainer && (
-          <CopyChip label="Logs" value="container logs -f deckbridge-relay" cls="addr-chip" />
+          <CopyChip
+            label="Logs"
+            // The server script names the container like the OrbStack machine.
+            value={`container logs -f ${orbstackMachine(dock)}`}
+            cls="addr-chip"
+          />
         )}
       </div>
       <p class="step-sub">Without automatic start, run this again after a restart.</p>
@@ -136,7 +144,9 @@ function WslNotes({ wsl }: Readonly<{ wsl: WslRelayStatus | null }>): preact.JSX
 
 export function RouteDetails({
   status,
-}: Readonly<{ status: PairingRouteStatus }>): preact.JSX.Element {
+  dock = 0,
+}: Readonly<{ status: PairingRouteStatus; dock?: number }>): preact.JSX.Element {
+  const docks = useStore((s) => s.status.docks);
   const wsl = useStore((s) => s.wslRelay);
   const remoteAddr = useStore((s) => s.status.elgatoRemoteAddr);
   const probe = useFetched<PairingProbe>('/api/pairing-route/probe');
@@ -179,7 +189,7 @@ export function RouteDetails({
           )}
         </Row>
         {build !== null && <Row label="Build">{build}</Row>}
-        <Row label="Target">{targetText(probe.data)}</Row>
+        <Row label="Target">{targetText(probe.data, dockPort(docks, dock, probe.data))}</Row>
         <dt>App</dt>
         <dd id="prd-app">{appLine(status, addr, remoteAddr)}</dd>
       </dl>
@@ -188,7 +198,11 @@ export function RouteDetails({
           {problem}
         </p>
       )}
-      {isWsl ? <WslNotes wsl={wsl} /> : <ScriptCommands route={status.route} probe={probe.data} />}
+      {isWsl ? (
+        <WslNotes wsl={wsl} />
+      ) : (
+        <ScriptCommands route={status.route} probe={probe.data} dock={dock} />
+      )}
       <div class="addr-row">
         <GhostButton id="prd-recheck" disabled={action.busy} onClick={recheck}>
           Check again

@@ -5,6 +5,7 @@ import type { Broadcaster } from '../src/web/server/broadcaster.js';
 import type { WslRelayPort } from '../src/web/server/wsl-relay-controller.js';
 import { buildDiagnostics } from '../src/web/server/diagnostics.js';
 import { PersistedSettings } from '../src/infra/settings.js';
+import { dockRoute } from '../src/infra/pairing-route.js';
 import type { WslRelayStatus } from '../src/web/contract-wsl-relay.js';
 import type { PairingRoute, PairingRouteStatus } from '../src/web/contract-pairing-route.js';
 import { testAsync as test, summaryExit } from './helpers/harness.js';
@@ -54,6 +55,7 @@ const pairingStatus = (): PairingRouteStatus => ({
   relay: null,
   paired: false,
   wizardDismissed: false,
+  docks: [],
 });
 
 const settings = new PersistedSettings(ROOT);
@@ -84,16 +86,30 @@ try {
     assert.equal(got.supported, false);
     const res = await post('/api/wsl-relay', '{"enabled":true}');
     assert.equal(((await res.json()) as WslRelayStatus).state, 'off');
-    assert.equal(settings.pairingRoute.route, 'none', 'an unsupported system persists nothing');
+    assert.equal(
+      dockRoute(settings.pairingRoute, 0).route,
+      'none',
+      'an unsupported system persists nothing',
+    );
   });
 
   const port = fakePort();
+  const setCalls: string[] = [];
   ui.wslRelay.attach(port);
   // The real route state drives the relay from setRoute; this fake does the same two things.
   ui.pairingRoute.attach({
-    status: () => ({ ...pairingStatus(), route: settings.pairingRoute.route }),
-    setRoute: (route: PairingRoute) => {
-      settings.setPairingRoute({ route });
+    status: () => ({
+      ...pairingStatus(),
+      route: dockRoute(settings.pairingRoute, 0).route,
+      docks: Object.keys(settings.pairingRoute.docks ?? {}).map((k) => ({
+        ...pairingStatus(),
+        dock: Number(k),
+        route: dockRoute(settings.pairingRoute, Number(k)).route,
+      })),
+    }),
+    setRoute: (route: PairingRoute, dock: number) => {
+      setCalls.push(`${route}@${dock}`);
+      settings.setPairingRoute({ docks: { [String(dock)]: { route } } });
       port.setEnabled(route === 'wsl');
       return Promise.resolve({ ...pairingStatus(), route });
     },
@@ -107,14 +123,14 @@ try {
       assert.equal((await post('/api/wsl-relay', body)).status, 400, body);
     }
     assert.deepEqual(port.calls, []);
-    assert.equal(settings.pairingRoute.route, 'none');
+    assert.equal(dockRoute(settings.pairingRoute, 0).route, 'none');
   });
 
   await test('POST enabled:true selects the wsl route, starts the flow and replies in `checking`', async () => {
     const res = await post('/api/wsl-relay', '{"enabled":true}');
     assert.equal(res.status, 200);
     assert.equal(((await res.json()) as WslRelayStatus).state, 'checking');
-    assert.equal(settings.pairingRoute.route, 'wsl');
+    assert.equal(dockRoute(settings.pairingRoute, 0).route, 'wsl');
     assert.deepEqual(port.calls, ['setEnabled(true)']);
     const got = (await (await fetch(`${base}/api/wsl-relay`)).json()) as WslRelayStatus;
     assert.equal(got.state, 'checking');
@@ -123,17 +139,29 @@ try {
   await test('POST enabled:false selects the none route and replies `off`', async () => {
     const res = await post('/api/wsl-relay', '{"enabled":false}');
     assert.equal(((await res.json()) as WslRelayStatus).state, 'off');
-    assert.equal(settings.pairingRoute.route, 'none');
+    assert.equal(dockRoute(settings.pairingRoute, 0).route, 'none');
   });
 
   await test('POST enabled:false leaves another route alone', async () => {
     port.calls.length = 0;
-    settings.setPairingRoute({ route: 'device' });
+    settings.setPairingRoute({ docks: { '0': { route: 'device' } } });
     const res = await post('/api/wsl-relay', '{"enabled":false}');
     assert.equal(res.status, 200);
-    assert.equal(settings.pairingRoute.route, 'device');
+    assert.equal(dockRoute(settings.pairingRoute, 0).route, 'device');
     assert.deepEqual(port.calls, []);
-    settings.setPairingRoute({ route: 'none' });
+    settings.setPairingRoute({ docks: { '0': { route: 'none' } } });
+  });
+
+  await test('the switch follows the dock that owns the WSL route', async () => {
+    settings.setPairingRoute({ docks: { '1': { route: 'wsl' } } });
+    setCalls.length = 0;
+    await post('/api/wsl-relay', '{"enabled":false}');
+    assert.deepEqual(setCalls, ['none@1']);
+    settings.setPairingRoute({});
+    setCalls.length = 0;
+    await post('/api/wsl-relay', '{"enabled":true}');
+    assert.deepEqual(setCalls, ['wsl@0'], 'no owner: dock 0');
+    settings.setPairingRoute({});
   });
 
   await test('POST /recheck runs the relay and replies with its status', async () => {

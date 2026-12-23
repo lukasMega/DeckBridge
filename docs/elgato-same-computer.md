@@ -33,7 +33,8 @@ The wizard shows the fixes that fit, with one **Recommended**:
 
 A **relay** is a small program between the app and DeckBridge. The app sees it at a different address, so it
 agrees to connect. With any relay, add the relay's IP in the Stream Deck app as a Network Dock by IP.
-DeckBridge stops announcing itself while a relay is set up. **Turn off relay** in Settings undoes this.
+DeckBridge stops announcing itself while a relay is set up. **Turn off relay** in Settings undoes this, per deck.
+With two decks, each deck needs its own relay: see [Two or more decks](#multi-deck).
 
 <details>
 <summary>Compare the fixes: extra memory, disk, setup time, cost</summary>
@@ -150,7 +151,7 @@ run `node deckbridge-relay-v<version>.mjs relay --target <A-IP>` (Node.js 20+). 
 | Flag | Meaning |
 |---|---|
 | `--target <host>` | The computer that runs DeckBridge (required). |
-| `--target-port <n>` | DeckBridge's CORA port. Default `5343`. |
+| `--target-port <n>` | DeckBridge's CORA port for this deck. Default `5343` (deck 1). See [Two or more decks](#multi-deck). |
 | `--listen-host <host>` | Address the relay listens on. Default `0.0.0.0`. |
 | `--name <text>` | Name the Stream Deck app shows. Default `DeckBridge Relay`. |
 | `--no-advertise` | Do not announce the relay. Add the IP by hand. |
@@ -280,6 +281,51 @@ Run this right after the app tried to connect. Any output means macOS blocked it
 ```
 
 </details>
+
+## Two or more decks {#multi-deck}
+
+The Stream Deck app pairs one dock per IP address and always dials port 5343 on a relay. So each deck needs its
+own relay, and each relay needs its own IP. The relay for deck 2 still listens on 5343 and 5344. It connects to
+the DeckBridge port of its deck.
+
+| Deck | Dock | DeckBridge ports (relay target) |
+|---|---|---|
+| 1 | 0 | 5343 / 5344 |
+| 2 | 1 | 5345 / 5346 |
+
+The general rule is `5343 + 2 × index` for the dock with that index.
+
+What each fix supports:
+
+- **Relay on another device:** one deck per device. The relay needs ports 5343 and 5344 free on that device. If
+  they are taken, the setup stops with a message. Use another device or a container for the next deck.
+- **Apple container and OrbStack:** one container or machine per deck, each with its own IP. The names are
+  `deckbridge-relay`, `deckbridge-relay-1`, and so on.
+- **WSL:** one deck only, because WSL has one IP.
+- **Stream Deck app 7.6.0 (downgrade):** applies to every deck. Each deck still needs its own IP, for example a
+  [loopback alias](./features.md#limitations).
+
+With two or more decks connected, the **Fix pairing** wizard first asks which deck to set up. Run it once per
+deck. Add each relay's IP in the Stream Deck app.
+
+For a [manual relay](#manual-relay) for deck 2, run this on a second device or container:
+
+```bash
+deckbridge relay --target <A-IP> --target-port 5345 --name "DeckBridge Relay 2"
+```
+
+If DeckBridge runs on Windows, allow deck 2's DeckBridge ports on that computer too, in an admin PowerShell:
+
+```powershell
+New-NetFirewallRule -DisplayName "DeckBridge relay deck 2" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 5345,5346
+```
+
+**Turn off relay** (or the uninstall command) removes the relay of one deck only. The other deck keeps working.
+
+:::note
+An older DeckBridge version reads the per-deck settings as "no route". After you go back to an older
+DeckBridge, run the setup again.
+:::
 
 ## Restarting DeckBridge {#restart}
 

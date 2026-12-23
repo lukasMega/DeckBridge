@@ -6,20 +6,26 @@ import { GhostButton } from '../../components/GhostButton.js';
 import { patch, useStore } from '../../lib/store.js';
 import { postJson } from '../../lib/ui-api.js';
 import { Feedback, useAsyncAction } from '../../lib/ui-async.js';
-import type { PairingRoute, PairingRouteStatus, WslRelayStatus } from '../../ui-types.js';
+import type { PairingRouteStatus, WslRelayStatus } from '../../ui-types.js';
 import { ICON, Icon } from '../../components/Icon.js';
+import { deckName, forDock } from './dock-status.js';
 import { isAffected, shouldAutoOpen } from './flow.js';
 import { RouteDetails } from './route-details.js';
 import { relayAddress, relayHealth } from './route-details-model.js';
-import { isRelayRoute } from './routes.js';
+import { isRelayRoute, ROUTE_LABEL } from './routes.js';
 import { PairingWizard } from './wizard.js';
 
-export function openPairingWizard(restart = false): void {
-  patch({ pairingWizardOpen: true, pairingWizardRestart: restart });
+/** `dock`: open on that dock (Settings row); absent = the selected dock. */
+export function openPairingWizard(restart = false, dock?: number): void {
+  patch({
+    pairingWizardOpen: true,
+    pairingWizardRestart: restart,
+    pairingWizardDock: dock ?? null,
+  });
 }
 
 function closePairingWizard(): void {
-  patch({ pairingWizardOpen: false, pairingWizardRestart: false });
+  patch({ pairingWizardOpen: false, pairingWizardRestart: false, pairingWizardDock: null });
 }
 
 /** Mounted once beside the stages (SimpleApp). */
@@ -83,14 +89,6 @@ export function ElgatoVersionBanner(): preact.JSX.Element | null {
   );
 }
 
-const ROUTE_LABEL: Record<Exclude<PairingRoute, 'none'>, string> = {
-  downgrade: 'Stream Deck app 7.6.0',
-  wsl: 'Relay in WSL',
-  device: 'Relay on another device',
-  container: 'Relay in Apple container',
-  orbstack: 'Relay in OrbStack',
-};
-
 function statusLine(s: PairingRouteStatus, wsl: WslRelayStatus | null): string {
   if (s.route === 'none') return 'Not set up';
   const label = ROUTE_LABEL[s.route];
@@ -106,39 +104,92 @@ export function PairingRouteSetting(): preact.JSX.Element | null {
   return s?.supported ? <PairingRouteRow s={s} /> : null;
 }
 
-function PairingRouteRow({ s }: Readonly<{ s: PairingRouteStatus }>): preact.JSX.Element {
+/** One dock's line, details and buttons; `name` is null with a single dock (today's look). */
+function DockRouteBlock({
+  s,
+  dock,
+  name,
+  open,
+}: Readonly<{
+  s: PairingRouteStatus;
+  dock: number;
+  name: string | null;
+  open: boolean;
+}>): preact.JSX.Element {
   const wsl = useStore((st) => st.wslRelay);
+  const connected = useStore((st) => st.status.docks.some((d) => d.index === dock));
   const action = useAsyncAction();
-  const [open, setOpen] = useState(false);
-  const line = statusLine(s, wsl);
+  const d = forDock(s, dock);
+  const line = statusLine(d, wsl);
+  const where = connected ? ' ·' : ' — not connected ·';
+  const text = name === null ? line : `${name}${where} ${line}`;
+  const sfx = name === null ? '' : `-${dock}`;
   const turnOff = (): Promise<void> =>
     action.run(async () => {
       patch({
-        pairingRoute: await postJson<PairingRouteStatus>('/api/pairing-route', { route: 'none' }),
+        pairingRoute: await postJson<PairingRouteStatus>('/api/pairing-route', {
+          route: 'none',
+          // Only past dock 0, so single-dock requests stay as they were.
+          ...(dock > 0 && { dock }),
+        }),
       });
     }, 'Could not reach DeckBridge.');
   return (
-    <Collapsible
-      title="Stream Deck app 7.6.1+ / 8.0 pairing"
-      bodyId="pairing-route-body"
-      status={line}
-      onToggle={setOpen}
-    >
-      <p class="multi-deck-note" id="pairing-route-status">
-        {line}
+    <>
+      <p class="multi-deck-note" id={`pairing-route-status${sfx}`}>
+        {text}
       </p>
-      {open && isRelayRoute(s.route) && <RouteDetails status={s} />}
+      {open && isRelayRoute(d.route) && <RouteDetails status={d} dock={dock} />}
       <div class="addr-row">
-        <GhostButton id="pairing-route-again" onClick={() => openPairingWizard(true)}>
+        <GhostButton
+          id={`pairing-route-again${sfx}`}
+          onClick={() => openPairingWizard(true, name === null ? undefined : dock)}
+        >
           Run setup again
         </GhostButton>
-        {isRelayRoute(s.route) && (
-          <GhostButton id="pairing-route-off" disabled={action.busy} onClick={turnOff}>
+        {isRelayRoute(d.route) && (
+          <GhostButton id={`pairing-route-off${sfx}`} disabled={action.busy} onClick={turnOff}>
             Turn off relay
           </GhostButton>
         )}
       </div>
       <Feedback error={action.error} status={null} />
+    </>
+  );
+}
+
+function PairingRouteRow({ s }: Readonly<{ s: PairingRouteStatus }>): preact.JSX.Element {
+  const wsl = useStore((st) => st.wslRelay);
+  const docks = useStore((st) => st.status.docks);
+  const [open, setOpen] = useState(false);
+  const many = s.docks.length > 1;
+  // With 2+ decks: one block per dock that has a route, saved but unplugged docks included.
+  const set = many ? s.docks.filter((d) => d.route !== 'none').map((d) => d.dock) : [0];
+  const count = set.length === 0 ? 'Not set up' : `${set.length} of ${s.docks.length} decks set up`;
+  const head = many ? count : statusLine(s, wsl);
+  return (
+    <Collapsible
+      title="Stream Deck app 7.6.1+ / 8.0 pairing"
+      bodyId="pairing-route-body"
+      status={head}
+      onToggle={setOpen}
+    >
+      {set.map((dock) => (
+        <DockRouteBlock
+          key={dock}
+          s={s}
+          dock={dock}
+          name={many ? deckName(docks, dock) : null}
+          open={open}
+        />
+      ))}
+      {set.length === 0 && (
+        <div class="addr-row">
+          <GhostButton id="pairing-route-again" onClick={() => openPairingWizard(true)}>
+            Run setup again
+          </GhostButton>
+        </div>
+      )}
     </Collapsible>
   );
 }

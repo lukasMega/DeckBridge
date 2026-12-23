@@ -6,12 +6,13 @@ import { ICON } from '../../components/Icon.js';
 import { StatusChip } from '../../components/StatusChip.js';
 import { useStore } from '../../lib/store.js';
 import { useFetched, type Fetched } from '../../lib/ui-api.js';
-import type { PairingProbe, PairingRoute } from '../../ui-types.js';
+import type { DockUi, PairingProbe, PairingRoute, PairingRouteStatus } from '../../ui-types.js';
 import { CopyChip, ManualAddPanel } from '../controls.js';
 import { ElgatoAppAction } from '../pairing-flow.js';
 import { WslRelaySteps } from '../wsl-relay-card.js';
 import type { Answers, ScreenId, VersionAnswer } from './flow.js';
-import { routeOptions } from './routes.js';
+import { deckName, dockPort, forDock, wslOwner } from './dock-status.js';
+import { ROUTE_LABEL, routeOptions } from './routes.js';
 import { DeviceSetupBody, RelayProgressView, useRelayCommand } from './device-setup.js';
 import { orbstackCommands } from './vm-commands.js';
 
@@ -22,6 +23,10 @@ const ORBSTACK_URL = 'https://orbstack.dev';
 const CONTAINER_URL = 'https://github.com/apple/container/releases';
 
 type SetAnswers = (patch: Partial<Answers>) => void;
+
+/** Adds the deck's name when there is more than one deck; one deck keeps the plain title. */
+const forDeck = (title: string, deck: string | null): string =>
+  deck === null ? title : `${title} for ${deck}`;
 
 function Question({ children }: Readonly<{ children: string }>): preact.JSX.Element {
   return <h3 class="survey-q">{children}</h3>;
@@ -151,19 +156,62 @@ function DeviceScreen({
   );
 }
 
-function ChooseScreen({
+function DockScreen({
   answers,
   set,
+  status,
+  docks,
   probe,
 }: Readonly<{
   answers: Answers;
   set: SetAnswers;
+  status: PairingRouteStatus;
+  docks: readonly DockUi[];
+  probe: PairingProbe | null;
+}>): preact.JSX.Element {
+  return (
+    <>
+      <Question>Which deck is this for?</Question>
+      <p class="survey-hint">Each deck needs its own relay and its own address.</p>
+      <ChoiceGroup label="Deck">
+        {status.docks.map((d) => {
+          const here = docks.some((u) => u.index === d.dock);
+          const where = here ? `port ${dockPort(docks, d.dock, probe)}` : 'not connected';
+          const now = d.route === 'none' ? 'Not set up' : ROUTE_LABEL[d.route];
+          return (
+            <Choice
+              key={d.dock}
+              on={answers.dock === d.dock}
+              title={deckName(docks, d.dock)}
+              sub={`Dock ${d.dock + 1} · ${where} · ${now}`}
+              // The pick for another deck no longer applies.
+              onPick={() => set({ dock: d.dock, route: undefined })}
+            />
+          );
+        })}
+      </ChoiceGroup>
+    </>
+  );
+}
+
+function ChooseScreen({
+  answers,
+  set,
+  probe,
+  deck,
+  wslBlockedBy,
+}: Readonly<{
+  answers: Answers;
+  set: SetAnswers;
   probe: Fetched<PairingProbe>;
+  deck: string | null;
+  /** Name of the deck that already holds the WSL route (WSL has one IP), else null. */
+  wslBlockedBy: string | null;
 }>): preact.JSX.Element {
   if (probe.data === null) {
     return (
       <>
-        <Question>Choose a fix</Question>
+        <Question>{forDeck('Choose a fix', deck)}</Question>
         <p class="step-sub">
           {probe.error === null ? 'Checking this computer…' : 'Could not check this computer.'}
         </p>
@@ -172,28 +220,34 @@ function ChooseScreen({
   }
   return (
     <>
-      <Question>Choose a fix</Question>
+      <Question>{forDeck('Choose a fix', deck)}</Question>
       <ChoiceGroup label="Fix">
-        {routeOptions(probe.data, answers.otherDevice === true).map((o) => (
-          <GhostButton
-            key={o.route}
-            class="pairing-choice"
-            aria-pressed={answers.route === o.route}
-            disabled={o.disabled}
-            onClick={() => set({ route: o.route })}
-          >
-            <strong>
-              {o.title}
-              {answers.route === o.route && ' ✓'}{' '}
-              {o.recommended && <StatusChip variant="accent">Recommended</StatusChip>}
-            </strong>
-            <span>{o.sub}</span>
-            <span>
-              Memory {o.cost.ram} · Disk {o.cost.disk} · Setup {o.cost.time} · {o.cost.money}
-            </span>
-            {o.badge !== null && <span>{o.badge}</span>}
-          </GhostButton>
-        ))}
+        {routeOptions(probe.data, answers.otherDevice === true).map((o) => {
+          const taken = o.route === 'wsl' && wslBlockedBy !== null;
+          const badge = taken
+            ? `WSL has one address and ${wslBlockedBy} uses it. Use another device.`
+            : o.badge;
+          return (
+            <GhostButton
+              key={o.route}
+              class="pairing-choice"
+              aria-pressed={answers.route === o.route}
+              disabled={o.disabled || taken}
+              onClick={() => set({ route: o.route })}
+            >
+              <strong>
+                {o.title}
+                {answers.route === o.route && ' ✓'}{' '}
+                {o.recommended && !taken && <StatusChip variant="accent">Recommended</StatusChip>}
+              </strong>
+              <span>{o.sub}</span>
+              <span>
+                Memory {o.cost.ram} · Disk {o.cost.disk} · Setup {o.cost.time} · {o.cost.money}
+              </span>
+              {badge !== null && <span>{badge}</span>}
+            </GhostButton>
+          );
+        })}
       </ChoiceGroup>
     </>
   );
@@ -242,21 +296,38 @@ function Unreachable({ title }: Readonly<{ title: string }>): preact.JSX.Element
   );
 }
 
-function DeviceSetup({ probe }: Readonly<{ probe: PairingProbe | null }>): preact.JSX.Element {
-  if (probe?.lanIp === '') return <Unreachable title="Relay on another device" />;
+function DeviceSetup({
+  probe,
+  dock,
+  deck,
+}: Readonly<{
+  probe: PairingProbe | null;
+  dock: number;
+  deck: string | null;
+}>): preact.JSX.Element {
+  const title = forDeck('Relay on another device', deck);
+  if (probe?.lanIp === '') return <Unreachable title={title} />;
   return (
     <>
-      <Question>Relay on another device</Question>
-      <DeviceSetupBody probe={probe} />
+      <Question>{title}</Question>
+      <DeviceSetupBody probe={probe} dock={dock} />
     </>
   );
 }
 
-function OrbstackSetup({ probe }: Readonly<{ probe: PairingProbe | null }>): preact.JSX.Element {
-  const title = 'Relay in OrbStack on this Mac';
-  const install = useRelayCommand('curl');
+function OrbstackSetup({
+  probe,
+  dock,
+  deck,
+}: Readonly<{
+  probe: PairingProbe | null;
+  dock: number;
+  deck: string | null;
+}>): preact.JSX.Element {
+  const title = forDeck('Relay in OrbStack on this Mac', deck);
+  const install = useRelayCommand('curl', dock);
   if (probe?.lanIp === '') return <Unreachable title={title} />;
-  const cmd = orbstackCommands(probe, install);
+  const cmd = orbstackCommands(probe, install, dock);
   const chip = (label: string, value: string | undefined): preact.JSX.Element => (
     <div class="addr-row">
       <CopyChip label={label} value={value ?? ''} cls="addr-chip" pending={cmd === null} />
@@ -289,9 +360,12 @@ function OrbstackSetup({ probe }: Readonly<{ probe: PairingProbe | null }>): pre
   );
 }
 
-function ContainerSetup(): preact.JSX.Element {
-  const title = 'Relay in Apple container on this Mac';
-  const command = useRelayCommand('container');
+function ContainerSetup({
+  dock,
+  deck,
+}: Readonly<{ dock: number; deck: string | null }>): preact.JSX.Element {
+  const title = forDeck('Relay in Apple container on this Mac', deck);
+  const command = useRelayCommand('container', dock);
   // Fresh on mount and on Check again: the 30 s probe cache would hide a tool installed a moment ago.
   const probe = useFetched<PairingProbe>('/api/pairing-route/probe?fresh=1');
   if (probe.data?.lanIp === '') return <Unreachable title={title} />;
@@ -320,7 +394,7 @@ function ContainerSetup(): preact.JSX.Element {
               pending={command === null}
             />
           </div>
-          <RelayProgressView />
+          <RelayProgressView dock={dock} />
         </>
       )}
     </>
@@ -330,42 +404,50 @@ function ContainerSetup(): preact.JSX.Element {
 function SetupScreen({
   route,
   probe,
+  dock,
+  deck,
   onTurnedOff,
 }: Readonly<{
   route: PairingRoute | undefined;
   probe: PairingProbe | null;
+  dock: number;
+  deck: string | null;
   onTurnedOff: () => void;
 }>): preact.JSX.Element | null {
-  if (route === 'container') return <ContainerSetup />;
+  if (route === 'container') return <ContainerSetup dock={dock} deck={deck} />;
   if (route === 'downgrade') return <DowngradeSetup probe={probe} />;
   if (route === 'wsl') {
     return (
       <>
-        <Question>Relay in WSL on this PC</Question>
+        <Question>{forDeck('Relay in WSL on this PC', deck)}</Question>
         <WslRelaySteps onTurnedOff={onTurnedOff} />
       </>
     );
   }
-  if (route === 'orbstack') return <OrbstackSetup probe={probe} />;
-  return route === 'device' ? <DeviceSetup probe={probe} /> : null;
+  if (route === 'orbstack') return <OrbstackSetup probe={probe} dock={dock} deck={deck} />;
+  return route === 'device' ? <DeviceSetup probe={probe} dock={dock} deck={deck} /> : null;
 }
 
 function AddScreen({
   route,
   blocked,
+  dock,
+  deck,
   onHelp,
 }: Readonly<{
   route: PairingRoute | undefined;
   blocked: boolean;
+  dock: number;
+  deck: string | null;
   onHelp: (helpId: string) => void;
 }>): preact.JSX.Element {
-  const paired = useStore((s) => s.pairingRoute?.paired === true);
-  const ip = useStore((s) => s.pairingRoute?.relayIp ?? null);
+  const paired = useStore((s) => s.pairingRoute !== null && forDock(s.pairingRoute, dock).paired);
+  const ip = useStore((s) => (s.pairingRoute ? forDock(s.pairingRoute, dock).relayIp : null));
   // These VMs NAT the relay, so the IP to add is the VM's, not the Mac's.
   const vm = route === 'orbstack' || route === 'container';
   return (
     <>
-      <Question>Add the relay in the Stream Deck app</Question>
+      <Question>{forDeck('Add the relay in the Stream Deck app', deck)}</Question>
       <p>
         In the Stream Deck app, add a Network Dock by IP address. Use the IP of{' '}
         {vm ? 'the relay machine, shown below.' : 'the device that runs the relay.'}
@@ -399,12 +481,25 @@ function AddScreen({
   );
 }
 
+function useDockContext(
+  status: PairingRouteStatus | null,
+  answers: Answers,
+): Readonly<{ docks: DockUi[]; dock: number; deck: string | null; wslBlockedBy: string | null }> {
+  const docks = useStore((s) => s.status.docks);
+  const dock = answers.dock ?? 0;
+  const deck = (status?.docks.length ?? 0) > 1 ? deckName(docks, dock) : null;
+  const owner = wslOwner(status);
+  const wslBlockedBy = owner !== null && owner !== dock ? deckName(docks, owner) : null;
+  return { docks, dock, deck, wslBlockedBy };
+}
+
 export function ScreenView({
   id,
   answers,
   set,
   probe,
   detected,
+  status,
   onHelp,
   onTurnedOff,
 }: Readonly<{
@@ -413,9 +508,11 @@ export function ScreenView({
   set: SetAnswers;
   probe: Fetched<PairingProbe>;
   detected: string | null;
+  status: PairingRouteStatus | null;
   onHelp: (helpId: string) => void;
   onTurnedOff: () => void;
 }>): preact.JSX.Element | null {
+  const { docks, dock, deck, wslBlockedBy } = useDockContext(status, answers);
   switch (id) {
     case 'version':
       return <VersionScreen answers={answers} set={set} detected={detected} />;
@@ -425,15 +522,45 @@ export function ScreenView({
       return <WhyScreen />;
     case 'device':
       return <DeviceScreen answers={answers} set={set} />;
+    case 'dock':
+      return (
+        status && (
+          <DockScreen
+            answers={answers}
+            set={set}
+            status={status}
+            docks={docks}
+            probe={probe.data}
+          />
+        )
+      );
     case 'choose':
-      return <ChooseScreen answers={answers} set={set} probe={probe} />;
+      return (
+        <ChooseScreen
+          answers={answers}
+          set={set}
+          probe={probe}
+          deck={deck}
+          wslBlockedBy={wslBlockedBy}
+        />
+      );
     case 'setup':
-      return <SetupScreen route={answers.route} probe={probe.data} onTurnedOff={onTurnedOff} />;
+      return (
+        <SetupScreen
+          route={answers.route}
+          probe={probe.data}
+          dock={dock}
+          deck={deck}
+          onTurnedOff={onTurnedOff}
+        />
+      );
     case 'add':
       return (
         <AddScreen
           route={answers.route}
           blocked={probe.data?.mac?.localNetworkBlocked === true}
+          dock={dock}
+          deck={deck}
           onHelp={onHelp}
         />
       );

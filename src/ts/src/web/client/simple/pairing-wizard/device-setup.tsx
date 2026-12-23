@@ -13,6 +13,7 @@ import type {
   RelayProgress,
 } from '../../ui-types.js';
 import { CopyChip } from '../controls.js';
+import { dockPort, forDock } from './dock-status.js';
 
 export const KINDS = [
   { value: 'curl', label: 'curl' },
@@ -31,11 +32,11 @@ export function NodeHint({
 }
 
 /** The install command with its token; null until the server answers (or no script route is on). */
-export function useRelayCommand(kind: RelayCommandKind): string | null {
-  return (
-    useFetched<RelayCommandResponse>(`/api/pairing-route/command?kind=${kind}`).data?.command ??
-    null
-  );
+export function useRelayCommand(kind: RelayCommandKind, dock = 0): string | null {
+  // `&dock=` only past dock 0, so single-dock requests stay as they were.
+  const suffix = dock > 0 ? `&dock=${dock}` : '';
+  const url = `/api/pairing-route/command?kind=${kind}${suffix}`;
+  return useFetched<RelayCommandResponse>(url).data?.command ?? null;
 }
 
 const STEPS = ['Downloading', 'Initializing', 'Connecting'] as const;
@@ -106,9 +107,11 @@ function Problem({
 }
 
 /** Live stages of the script-started relay, then what to do about a failure. */
-export function RelayProgressView(): preact.JSX.Element {
-  const relay = useStore((s) => s.pairingRoute?.relay ?? null);
-  const mismatch = useStore((s) => s.pairingRoute?.versionMismatch === true);
+export function RelayProgressView({ dock = 0 }: Readonly<{ dock?: number }>): preact.JSX.Element {
+  const relay = useStore((s) => (s.pairingRoute ? forDock(s.pairingRoute, dock).relay : null));
+  const mismatch = useStore(
+    (s) => s.pairingRoute !== null && forDock(s.pairingRoute, dock).versionMismatch,
+  );
   return (
     <>
       <Steps relay={relay} />
@@ -119,13 +122,15 @@ export function RelayProgressView(): preact.JSX.Element {
 
 export function DeviceSetupBody({
   probe,
-}: Readonly<{ probe: PairingProbe | null }>): preact.JSX.Element {
+  dock = 0,
+}: Readonly<{ probe: PairingProbe | null; dock?: number }>): preact.JSX.Element {
   const [kind, setKind] = useState<RelayCommandKind>('curl');
-  const command = useRelayCommand(kind);
+  const command = useRelayCommand(kind, dock);
+  const docks = useStore((s) => s.status.docks);
   const manual =
     probe === null
       ? ''
-      : `deckbridge relay --target ${probe.lanIp} --target-port ${probe.coraPort} --no-advertise`;
+      : `deckbridge relay --target ${probe.lanIp} --target-port ${dockPort(docks, dock, probe)} --no-advertise`;
   return (
     <>
       <p>On the other device (Linux or Mac), open a terminal and run:</p>
@@ -149,7 +154,7 @@ export function DeviceSetupBody({
         It downloads and checks DeckBridge, then starts the relay. Keep the terminal open, or say
         yes to start it automatically. A Raspberry Pi needs 64-bit Raspberry Pi OS Trixie.
       </p>
-      <RelayProgressView />
+      <RelayProgressView dock={dock} />
       <details>
         <summary>Windows PC? Use the manual command</summary>
         <p class="step-sub">Download DeckBridge for Windows from GitHub releases and run:</p>

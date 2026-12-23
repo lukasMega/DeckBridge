@@ -49,9 +49,13 @@ export class WslRelayController {
   async setEnabled(enabled: boolean): Promise<WslRelayStatus> {
     const port = this.port;
     if (port === null || !port.status().supported) return this.status();
-    const { route } = this.pairingRoute.status();
+    const { docks } = this.pairingRoute.status();
+    // One WSL IP serves one dock: the legacy switch drives the dock that owns it, else dock 0.
+    const owner = docks.find((d) => d.route === 'wsl')?.dock;
     // Switching WSL off must not clobber another route the user picked.
-    if (enabled || route === 'wsl') await this.pairingRoute.setRoute(enabled ? 'wsl' : 'none');
+    if (enabled || owner !== undefined) {
+      await this.pairingRoute.setRoute(enabled ? 'wsl' : 'none', owner ?? 0);
+    }
     return port.status();
   }
 
