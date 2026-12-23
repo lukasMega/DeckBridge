@@ -9,6 +9,7 @@ import type { HidDeviceInfo } from '../../ffi/hidapi.js';
 import type { DeviceRow } from '../../cli/devices.js';
 import type { RequirementResult } from './requirements.js';
 import type { CommEntry } from '../../shared/types.js';
+import { stripPairingTokens } from '../../infra/settings-sanitize.js';
 import type { SavedFramesInfo } from '../../infra/frame-store.js';
 import type { CommCountKind } from '../../shared/comm-format.js';
 import type { WslRelayStatus } from '../contract-wsl-relay.js';
@@ -232,13 +233,14 @@ export function stripPushTokenHashes(settingsJson: string): string {
   try {
     const parsed = JSON.parse(settingsJson) as {
       accessTokens?: Array<{ hash?: string }>;
-      pairingRoute?: { token?: string };
+      pairingRoute?: Parameters<typeof stripPairingTokens>[0];
     };
     const hasHashes = Array.isArray(parsed.accessTokens);
-    const hasToken = parsed.pairingRoute?.token !== undefined;
+    const route = parsed.pairingRoute && stripPairingTokens(parsed.pairingRoute);
+    const hasToken = route !== parsed.pairingRoute;
     if (!hasHashes && !hasToken) return settingsJson;
     if (hasHashes) for (const t of parsed.accessTokens!) delete t.hash;
-    if (hasToken) delete parsed.pairingRoute!.token;
+    if (hasToken) parsed.pairingRoute = route;
     return JSON.stringify(parsed, null, 2);
   } catch {
     return settingsJson;

@@ -3,6 +3,7 @@ import {
   isTapFeedback,
   loadSettings,
   migrateLegacyData,
+  migrateSharedSerialEntries,
   saveSettings,
   settingsPath,
 } from './settings-store.js';
@@ -48,6 +49,7 @@ import {
   sanitizeDocsSeen,
   sanitizeExtensionGrants,
   pairingRouteEntry,
+  stripPairingTokens,
   sanitizeModelOverrides,
   sanitizePairingRoute,
   sanitizeVerifyDismissed,
@@ -146,6 +148,14 @@ function isDeviceIdentitySettings(d: unknown): d is DeviceIdentitySettings {
   );
 }
 
+/** Why load() drops a `devices` row. Duplicate key: the first row wins, as `find` did. */
+function deviceDropReason(d: unknown, kept: DeviceIdentitySettings[]): string | undefined {
+  if (!isDeviceIdentitySettings(d)) return 'invalid entry';
+  if (!isStableDeviceKey(d.deviceKey)) return 'unstable key';
+  if (kept.some((k) => k.deviceKey === d.deviceKey)) return 'duplicate key';
+  return undefined;
+}
+
 /** settings.json in memory: process-wide prefs and the per-physical-device
  *  entries (identity + brightness/override/extraKeys/…), keyed by
  *  device-identity.ts's deviceKeyFor(). Loaded once by app.ts before anything
@@ -171,7 +181,7 @@ export class PersistedSettings implements DockPrefsStore {
   survey: Settings['survey'] = {};
   docsSeen: string[] = []; // Docs topics opened since last ping.
   verifyDismissed: string[] = []; // Model ids the verify wizard is never offered for again.
-  pairingRoute: PairingRouteSettings = { route: 'none' }; // Same-PC pairing workaround (#257).
+  pairingRoute: PairingRouteSettings = {}; // Same-PC pairing workaround (#257).
   /** Elgato-app auto-restart opt-out + grace delay (see elgato-auto-restart.ts).
    *  undefined = enabled / default delay. */
   elgatoAutoRestart: boolean | undefined = undefined;
@@ -255,13 +265,17 @@ export class PersistedSettings implements DockPrefsStore {
   }
 
   private loadDevices(saved: Settings): void {
-    if (Array.isArray(saved.devices)) {
-      saved.devices.forEach(stripInvalidDeviceSettings);
-      this.devices = saved.devices
-        .filter(isDeviceIdentitySettings)
-        .filter((d) => isStableDeviceKey(d.deviceKey))
-        .map(normalizeDeviceExtraKeys);
+    if (!Array.isArray(saved.devices)) return;
+    saved.devices.forEach(stripInvalidDeviceSettings);
+    const kept: DeviceIdentitySettings[] = [];
+    for (const d of saved.devices as unknown[]) {
+      const reason = deviceDropReason(d, kept);
+      const key = String((d as { deviceKey?: unknown } | null)?.deviceKey);
+      if (reason) log('warn', 'settings', `settings: dropped device ${key} (${reason})`);
+      else kept.push(normalizeDeviceExtraKeys(d as DeviceIdentitySettings));
     }
+    // After validation: the migration must only see rows that survive load.
+    this.devices = migrateSharedSerialEntries(kept);
   }
 
   /** Fire-and-forget write-through — called after every mutation of a persisted
@@ -302,7 +316,7 @@ export class PersistedSettings implements DockPrefsStore {
   json(): string {
     // Export/import/diagnostics never carry credentials (JSON.stringify drops undefined).
     const cur = this.current();
-    const pairingRoute = cur.pairingRoute && { ...cur.pairingRoute, token: undefined };
+    const pairingRoute = cur.pairingRoute && stripPairingTokens(cur.pairingRoute);
     return JSON.stringify({ ...cur, accessTokens: undefined, pairingRoute }, null, 2);
   }
 
@@ -331,6 +345,9 @@ export class PersistedSettings implements DockPrefsStore {
       this.devices = result.devices;
       this.persist();
     }
+    const { dockSerial, mdnsServiceName: mdns } = result.identity;
+    const how = result.created ? 'created' : 'found';
+    log('info', 'settings', `identity ${deviceKey} ${how}: ${dockSerial} "${mdns}"`);
     return result.identity;
   }
 

@@ -9,7 +9,12 @@ import { BootScreen } from '../src/web/client/simple/boot-screen.js';
 import { ConnectionPath } from '../src/web/client/components/ConnectionPath.js';
 import { SimpleApp } from '../src/web/client/simple/SimpleApp.js';
 import { DockList } from '../src/web/client/simple/dock-cards.js';
-import { StageConflict, StageDeviceNoElgato, StageReady } from '../src/web/client/simple/stages.js';
+import {
+  StageConflict,
+  StageDeviceNoElgato,
+  StageMultiPairing,
+  StageReady,
+} from '../src/web/client/simple/stages.js';
 import type { DockUi } from '../src/web/client/ui-types.js';
 
 type Check = (condition: boolean, message: string) => void;
@@ -691,6 +696,46 @@ async function runPairingAutoRestart(root: HTMLElement, check: Check): Promise<v
   }
 }
 
+// Two decks show StageMultiPairing, which once lacked the "Fix pairing" entry points.
+async function runMultiPairingFix(root: HTMLElement, check: Check): Promise<void> {
+  const docks = [pending(0), pending(1)];
+  const before = getSnapshot();
+  try {
+    await act(() =>
+      patch({
+        status: { ...EMPTY_STATUS, driverConnected: true, docks, selectedDock: 0 },
+        pairingWizardOpen: false,
+        pairingRoute: {
+          supported: true,
+          route: 'none',
+          elgatoVersion: '8.0.0',
+          relayIp: null,
+          relayVersion: null,
+          versionMismatch: false,
+          announcedAt: null,
+          relay: null,
+          paired: false,
+          wizardDismissed: false,
+          docks: [],
+        },
+      }),
+    );
+    await act(() => render(<StageMultiPairing docks={docks} onHelp={() => {}} />, root));
+    await settle();
+    check(root.querySelector('#fix-pairing') !== null, 'Multi-deck pairing: Fix pairing button');
+    check(getSnapshot().pairingWizardOpen, 'Multi-deck pairing: the wizard auto-opens');
+  } finally {
+    await act(() => render(null, root));
+    await act(() =>
+      patch({
+        status: before.status,
+        pairingRoute: before.pairingRoute,
+        pairingWizardOpen: false,
+      }),
+    );
+  }
+}
+
 export async function runPairingFlow(root: HTMLElement, check: Check): Promise<void> {
   await runBootAndStale(root, check);
   await runConnectionPath(root, check);
@@ -698,5 +743,6 @@ export async function runPairingFlow(root: HTMLElement, check: Check): Promise<v
   await runReadyStage(root, check);
   await runPairingChoices(root, check);
   await runPairingDockCards(root, check);
+  await runMultiPairingFix(root, check);
   await runPairingAutoRestart(root, check);
 }

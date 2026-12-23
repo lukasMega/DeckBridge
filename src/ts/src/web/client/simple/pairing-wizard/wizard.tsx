@@ -7,6 +7,7 @@ import { patch, useStore } from '../../lib/store.js';
 import { fire, postJson, useFetched } from '../../lib/ui-api.js';
 import { Feedback, useAsyncAction } from '../../lib/ui-async.js';
 import type { PairingProbe, PairingRouteStatus } from '../../ui-types.js';
+import { forDock } from './dock-status.js';
 import { screens, versionDefault, type Answers } from './flow.js';
 import { ScreenView } from './screens.js';
 
@@ -16,7 +17,8 @@ function answered(id: string, a: Answers, status: PairingRouteStatus | null): bo
     // A script-started relay must report running before there is an IP to add.
     case 'setup':
       return (
-        (a.route !== 'device' && a.route !== 'container') || status?.relay?.stage === 'running'
+        (a.route !== 'device' && a.route !== 'container') ||
+        (status !== null && forDock(status, a.dock ?? 0).relay?.stage === 'running')
       );
     case 'version':
       return a.version !== undefined;
@@ -24,6 +26,8 @@ function answered(id: string, a: Answers, status: PairingRouteStatus | null): bo
       return a.where !== undefined;
     case 'device':
       return a.otherDevice !== undefined;
+    case 'dock':
+      return a.dock !== undefined;
     case 'choose':
       return a.route !== undefined && a.route !== 'none';
     default:
@@ -31,22 +35,39 @@ function answered(id: string, a: Answers, status: PairingRouteStatus | null): bo
   }
 }
 
+/** The deck the wizard starts on: the one it was opened for, else the selected one. */
+function startDock(
+  status: PairingRouteStatus | null,
+  selected: number,
+  asked: number | null,
+): number {
+  const known = status?.docks ?? [];
+  if (known.length < 2) return 0;
+  const want = asked ?? selected;
+  return known.some((d) => d.dock === want) ? want : known[0]!.dock;
+}
+
 /** A route already set reopens at its setup screen; `restart` and a fresh start begin at the top. */
 function initial(
   status: PairingRouteStatus | null,
   restart: boolean,
+  dock: number,
 ): { answers: Answers; idx: number } {
-  if (!restart && status !== null && status.route !== 'none') {
+  const many = (status?.docks.length ?? 0) > 1;
+  const mine = status === null ? null : forDock(status, dock);
+  const at = many ? { dock } : {};
+  if (!restart && mine !== null && mine.route !== 'none') {
     const answers: Answers = {
       version: 'new',
       where: 'here',
-      otherDevice: status.route === 'device',
-      route: status.route,
+      otherDevice: mine.route === 'device',
+      route: mine.route,
+      ...at,
     };
-    return { answers, idx: screens(answers).indexOf('setup') };
+    return { answers, idx: screens(answers, many).indexOf('setup') };
   }
   const version = versionDefault(status?.elgatoVersion ?? null);
-  return { answers: version === undefined ? {} : { version }, idx: 0 };
+  return { answers: version === undefined ? at : { version, ...at }, idx: 0 };
 }
 
 export function PairingWizard({
@@ -60,11 +81,14 @@ export function PairingWizard({
 }>): preact.JSX.Element {
   const status = useStore((s) => s.pairingRoute);
   const probe = useFetched<PairingProbe>('/api/pairing-route/probe');
-  const [start] = useState(() => initial(status, restart));
+  const selected = useStore((s) => s.status.selectedDock);
+  const asked = useStore((s) => s.pairingWizardDock);
+  const many = (status?.docks.length ?? 0) > 1;
+  const [start] = useState(() => initial(status, restart, startDock(status, selected, asked)));
   const [answers, setAnswers] = useState<Answers>(start.answers);
   const [idx, setIdx] = useState(start.idx);
   const action = useAsyncAction();
-  const list = screens(answers);
+  const list = screens(answers, many);
   const at = Math.min(idx, list.length - 1);
   const id = list[at]!;
   const final = at === list.length - 1 && answered(id, answers, status);
@@ -84,10 +108,13 @@ export function PairingWizard({
   };
   const next = (): Promise<void> =>
     action.run(async () => {
-      if (id === 'choose' && answers.route !== status?.route) {
+      const dock = answers.dock ?? 0;
+      if (id === 'choose' && !(status !== null && answers.route === forDock(status, dock).route)) {
         patch({
           pairingRoute: await postJson<PairingRouteStatus>('/api/pairing-route', {
             route: answers.route,
+            // Only past dock 0, so single-dock requests stay as they were.
+            ...(dock > 0 && { dock }),
           }),
         });
       }
@@ -95,7 +122,7 @@ export function PairingWizard({
     }, 'Could not reach DeckBridge.');
   const turnedOff = (): void => {
     setAnswers((prev) => ({ ...prev, route: undefined }));
-    setIdx(screens({ ...answers, route: undefined }).indexOf('choose'));
+    setIdx(screens({ ...answers, route: undefined }, many).indexOf('choose'));
   };
 
   return (
@@ -117,6 +144,7 @@ export function PairingWizard({
           set={set}
           probe={probe}
           detected={status?.elgatoVersion ?? null}
+          status={status}
           onHelp={(helpId) => {
             close();
             onHelp(helpId);

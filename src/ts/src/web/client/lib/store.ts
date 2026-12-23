@@ -79,6 +79,8 @@ export interface StoreState {
   /** "Fix pairing" wizard is open (UI-only); `restart` starts it from the first screen. */
   pairingWizardOpen: boolean;
   pairingWizardRestart: boolean;
+  /** Dock the wizard opens on (Settings row); null = the selected dock. */
+  pairingWizardDock: number | null;
 }
 
 /** Before the first observation: nothing known, nothing to snapshot. */
@@ -147,6 +149,7 @@ let state: StoreState = {
   pairingRoute: null,
   pairingWizardOpen: false,
   pairingWizardRestart: false,
+  pairingWizardDock: null,
 };
 
 const listeners = new Set<() => void>();

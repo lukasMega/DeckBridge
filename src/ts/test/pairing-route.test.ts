@@ -1,8 +1,8 @@
 /* eslint-disable sonarjs/no-hardcoded-ip -- fixture addresses, nothing is contacted */
 import assert from 'tjs:assert';
-import { PairingRouteState, isRelayRoute } from '../src/infra/pairing-route.js';
+import { PairingRouteState, dockRoute, isRelayRoute } from '../src/infra/pairing-route.js';
 import type { PairingRouteDeps } from '../src/infra/pairing-route.js';
-import type { PairingRouteSettings } from '../src/infra/settings-store.js';
+import type { DockRoute, PairingRouteSettings } from '../src/infra/settings-store.js';
 import type { PairingProbe, PairingRouteStatus } from '../src/web/contract-pairing-route.js';
 import type { WslRelayStatus } from '../src/web/contract-wsl-relay.js';
 import { WebUIServer } from '../src/web/server/web-ui-server.js';
@@ -10,6 +10,8 @@ import { PersistedSettings } from '../src/infra/settings.js';
 import { testAsync as test, summaryExit } from './helpers/harness.js';
 
 console.log('\npairing-route state + controller + routes');
+
+const d0 = (row: DockRoute): PairingRouteSettings => ({ docks: { '0': row } });
 
 const WSL_OFF: WslRelayStatus = {
   supported: true,
@@ -22,15 +24,13 @@ const WSL_OFF: WslRelayStatus = {
   fixCommand: null,
 };
 
-function rig(
-  over: Partial<PairingRouteDeps> = {},
-  initial: PairingRouteSettings = { route: 'none' },
-) {
+function rig(over: Partial<PairingRouteDeps> = {}, initial: PairingRouteSettings = {}) {
   const log: string[] = [];
   const published: PairingRouteStatus[] = [];
   const store = { current: initial };
   let wsl = WSL_OFF;
-  let paired = false;
+  const pairedDocks = new Set<number>();
+  let dockIdx = [0];
   let version: string | undefined = '7.6.1';
   const clock = { t: 1_000_000 };
   let tokens = 0;
@@ -42,7 +42,7 @@ function rig(
         return store.current;
       },
       setPairingRoute: (v) => {
-        log.push(`save(${v.route})`);
+        log.push(`save(${dockRoute(v, 0).route})`);
         store.current = v;
       },
     },
@@ -59,7 +59,8 @@ function rig(
       log.push('version');
       return Promise.resolve(version);
     },
-    paired: () => paired,
+    paired: (i) => pairedDocks.has(i),
+    dockIndexes: () => dockIdx,
     onStatus: (s) => published.push(s),
     newToken: () => `${'a'.repeat(31)}${(tokens++).toString(16)}`,
     now: () => clock.t,
@@ -71,7 +72,9 @@ function rig(
     published,
     store,
     setWsl: (s: WslRelayStatus) => (wsl = s),
-    setPaired: (p: boolean) => (paired = p),
+    setPaired: (p: boolean, dock = 0) => (p ? pairedDocks.add(dock) : pairedDocks.delete(dock)),
+    setDocks: (d: number[]) => (dockIdx = d),
+    row: (i = 0) => store.current.docks?.[String(i)],
     setVersion: (v: string | undefined) => (version = v),
     clock,
   };
@@ -101,7 +104,7 @@ await test('setRoute wsl -> device -> none drives the relay and mDNS in order', 
 });
 
 await test('setRoute to the current route changes nothing', async () => {
-  const r = rig({}, { route: 'downgrade' });
+  const r = rig({}, d0({ route: 'downgrade' }));
   await r.state.setRoute('downgrade');
   assert.deepEqual(r.log, []);
   assert.deepEqual(r.published, []);
@@ -110,20 +113,24 @@ await test('setRoute to the current route changes nothing', async () => {
 await test('a route change drops the announced relay IP but keeps the WSL IP and token', async () => {
   const r = rig(
     {},
-    { route: 'device', relayIp: '192.168.1.40', wslLastIp: '172.20.1.5', token: 'a'.repeat(32) },
+    d0({
+      route: 'device',
+      relayIp: '192.168.1.40',
+      wslLastIp: '172.20.1.5',
+      token: 'a'.repeat(32),
+    }),
   );
   assert.equal(r.state.status().relayIp, '192.168.1.40');
   await r.state.setRoute('downgrade');
-  assert.deepEqual(r.store.current, {
-    route: 'downgrade',
-    wslLastIp: '172.20.1.5',
-    token: 'a'.repeat(32),
-  });
+  assert.deepEqual(
+    r.store.current,
+    d0({ route: 'downgrade', wslLastIp: '172.20.1.5', token: 'a'.repeat(32) }),
+  );
   assert.equal(r.state.status().relayIp, null);
 });
 
 await test('start applies mDNS before it starts the WSL relay, reads the version last', async () => {
-  const r = rig({}, { route: 'wsl' });
+  const r = rig({}, d0({ route: 'wsl' }));
   await r.state.start();
   assert.deepEqual(r.log, ['mdns(true)', 'wsl(true)', 'version']);
   assert.equal(r.state.status().elgatoVersion, '7.6.1');
@@ -131,7 +138,7 @@ await test('start applies mDNS before it starts the WSL relay, reads the version
 });
 
 await test('start on a non-wsl route leaves the relay off; a missing app or a throw is null', async () => {
-  const r = rig({}, { route: 'device' });
+  const r = rig({}, d0({ route: 'device' }));
   await r.state.start();
   assert.deepEqual(r.log, ['mdns(true)', 'save(device)', 'version']); // save: the token
   const none = rig();
@@ -146,7 +153,7 @@ await test('start on a non-wsl route leaves the relay off; a missing app or a th
 });
 
 await test('relayIp follows the WSL IP on the wsl route and republishes', () => {
-  const r = rig({}, { route: 'wsl' });
+  const r = rig({}, d0({ route: 'wsl' }));
   assert.equal(r.state.status().relayIp, null);
   const ready: WslRelayStatus = { ...WSL_OFF, enabled: true, state: 'ready', wslIp: '172.28.16.5' };
   r.setWsl(ready);
@@ -154,7 +161,7 @@ await test('relayIp follows the WSL IP on the wsl route and republishes', () => 
   assert.equal(r.state.status().relayIp, '172.28.16.5');
   assert.equal(r.published.at(-1)?.relayIp, '172.28.16.5');
   // Another route reads its own IP and ignores the WSL relay.
-  const other = rig({}, { route: 'device', relayIp: '192.168.1.40' });
+  const other = rig({}, d0({ route: 'device', relayIp: '192.168.1.40' }));
   other.setWsl(ready);
   other.state.onWslStatus(ready);
   assert.equal(other.state.status().relayIp, '192.168.1.40');
@@ -162,7 +169,7 @@ await test('relayIp follows the WSL IP on the wsl route and republishes', () => 
 });
 
 await test('a WSL status change with the same IP does not republish', () => {
-  const r = rig({}, { route: 'wsl' });
+  const r = rig({}, d0({ route: 'wsl' }));
   const ready: WslRelayStatus = { ...WSL_OFF, enabled: true, state: 'ready', wslIp: '172.28.16.5' };
   r.setWsl(ready);
   r.state.onWslStatus(ready);
@@ -172,7 +179,7 @@ await test('a WSL status change with the same IP does not republish', () => {
 
 await test('a newer setRoute during the WSL halt wins the mDNS state', async () => {
   let release!: () => void;
-  const r = rig({}, { route: 'wsl' });
+  const r = rig({}, d0({ route: 'wsl' }));
   const halt = new Promise<void>((res) => (release = res));
   const slow = rig(
     {
@@ -186,13 +193,13 @@ await test('a newer setRoute during the WSL halt wins the mDNS state', async () 
       },
       applyMdns: (on) => r.log.push(`mdns(${on})`),
     },
-    { route: 'wsl' },
+    d0({ route: 'wsl' }),
   );
   const first = slow.state.setRoute('none');
   await slow.state.setRoute('device');
   release();
   await first;
-  assert.equal(slow.store.current.route, 'device');
+  assert.equal(slow.row()?.route, 'device');
   assert.equal(r.log.filter((l) => l.startsWith('mdns')).at(-1), 'mdns(true)');
 });
 
@@ -220,11 +227,11 @@ await test('syncPaired publishes only on a change', () => {
 });
 
 await test('dismiss persists, publishes once and is idempotent', () => {
-  const r = rig({}, { route: 'downgrade' });
+  const r = rig({}, d0({ route: 'downgrade' }));
   assert.equal(r.state.status().wizardDismissed, false);
   const s = r.state.dismiss();
   assert.equal(s.wizardDismissed, true);
-  assert.deepEqual(r.store.current, { route: 'downgrade', wizardDismissed: true });
+  assert.deepEqual(r.store.current, { ...d0({ route: 'downgrade' }), wizardDismissed: true });
   r.state.dismiss();
   assert.equal(r.published.length, 1);
 });
@@ -234,34 +241,34 @@ const EV = { stage: 'running', platform: 'linux-arm64', version: '0.23.0' } as c
 await test('a script route gets a token once and keeps it across route changes', async () => {
   const r = rig();
   await r.state.setRoute('device');
-  const token = r.store.current.token;
+  const token = r.row()?.token;
   assert.ok(/^[0-9a-f]{32}$/.test(token ?? ''));
-  assert.equal(r.state.scriptToken(), token);
+  assert.deepEqual(r.state.scriptTokens(), [{ dock: 0, token }]);
   await r.state.setRoute('downgrade');
-  assert.equal(r.state.scriptToken(), null, 'inactive route: no token served');
+  assert.deepEqual(r.state.scriptTokens(), [], 'inactive route: no token served');
   await r.state.setRoute('orbstack');
-  assert.equal(r.store.current.token, token);
+  assert.equal(r.row()?.token, token);
 });
 
 await test('start gives a saved script route without a token one', async () => {
-  const r = rig({}, { route: 'orbstack' });
+  const r = rig({}, d0({ route: 'orbstack' }));
   await r.state.start();
-  assert.ok(/^[0-9a-f]{32}$/.test(r.store.current.token ?? ''));
+  assert.ok(/^[0-9a-f]{32}$/.test(r.row()?.token ?? ''));
 });
 
 await test('a relay event sets relayIp, version and progress and is published', async () => {
   const r = rig();
   await r.state.setRoute('device');
   r.published.length = 0;
-  r.state.onRelayEvent({ ...EV, stage: 'downloading' }, '192.168.1.50');
+  r.state.onRelayEvent({ ...EV, stage: 'downloading' }, '192.168.1.50', 0);
   const s = r.published.at(-1)!;
   assert.equal(s.relayIp, '192.168.1.50');
   assert.equal(s.relay?.stage, 'downloading');
   assert.equal(s.relayVersion, '0.23.0');
   assert.equal(s.versionMismatch, false);
   assert.equal(s.announcedAt, r.clock.t);
-  assert.equal(r.store.current.relayIp, '192.168.1.50', 'persisted for the Settings row');
-  r.state.onRelayEvent({ ...EV, version: 'v0.22.0' }, '192.168.1.50');
+  assert.equal(r.row()?.relayIp, '192.168.1.50', 'persisted for the Settings row');
+  r.state.onRelayEvent({ ...EV, version: 'v0.22.0' }, '192.168.1.50', 0);
   assert.equal(r.published.at(-1)!.versionMismatch, true);
   r.state.stop();
 });
@@ -269,39 +276,39 @@ await test('a relay event sets relayIp, version and progress and is published', 
 await test('an OrbStack or container relay shows its own IP (NAT hides it), other routes the peer', async () => {
   const r = rig();
   await r.state.setRoute('orbstack');
-  r.state.onRelayEvent({ ...EV, selfIp: '192.168.139.155' }, '192.168.2.212');
+  r.state.onRelayEvent({ ...EV, selfIp: '192.168.139.155' }, '192.168.2.212', 0);
   assert.equal(r.state.status().relayIp, '192.168.139.155');
   assert.equal(r.state.status().relay?.ip, '192.168.2.212', 'progress keeps the socket peer');
-  assert.equal(r.store.current.relayIp, '192.168.139.155');
+  assert.equal(r.row()?.relayIp, '192.168.139.155');
   await r.state.setRoute('container');
-  assert.ok(r.state.scriptToken() !== null, 'container is a script route');
-  r.state.onRelayEvent({ ...EV, selfIp: '192.168.64.3' }, '192.168.2.212');
+  assert.equal(r.state.scriptTokens().length, 1, 'container is a script route');
+  r.state.onRelayEvent({ ...EV, selfIp: '192.168.64.3' }, '192.168.2.212', 0);
   assert.equal(r.state.status().relayIp, '192.168.64.3');
   await r.state.setRoute('device');
-  r.state.onRelayEvent({ ...EV, selfIp: '172.17.0.1' }, '192.168.1.50');
+  r.state.onRelayEvent({ ...EV, selfIp: '172.17.0.1' }, '192.168.1.50', 0);
   assert.equal(r.state.status().relayIp, '192.168.1.50');
   r.state.stop();
 });
 
 await test('relay events are ignored unless a script route is on', async () => {
   const r = rig();
-  r.state.onRelayEvent(EV, '192.168.1.50');
+  r.state.onRelayEvent(EV, '192.168.1.50', 0);
   await r.state.setRoute('downgrade');
-  r.state.onRelayEvent(EV, '192.168.1.50');
+  r.state.onRelayEvent(EV, '192.168.1.50', 0);
   assert.equal(r.state.status().relay, null);
 });
 
 await test('a silent running relay is offline, a stalled install failed; an event revives it', async () => {
   const r = rig();
   await r.state.setRoute('device');
-  r.state.onRelayEvent(EV, '192.168.1.50');
+  r.state.onRelayEvent(EV, '192.168.1.50', 0);
   r.clock.t += 89_000;
   assert.equal(r.state.status().relay?.stage, 'running');
   r.clock.t += 2_000;
   assert.equal(r.state.status().relay?.stage, 'offline');
-  r.state.onRelayEvent(EV, '192.168.1.50');
+  r.state.onRelayEvent(EV, '192.168.1.50', 0);
   assert.equal(r.state.status().relay?.stage, 'running');
-  r.state.onRelayEvent({ ...EV, stage: 'installing' }, '192.168.1.50');
+  r.state.onRelayEvent({ ...EV, stage: 'installing' }, '192.168.1.50', 0);
   r.clock.t += 121_000;
   const s = r.state.status().relay;
   assert.equal(s?.stage, 'failed');
@@ -312,7 +319,7 @@ await test('a silent running relay is offline, a stalled install failed; an even
 await test('a route change clears the relay progress and the stored relay IP', async () => {
   const r = rig();
   await r.state.setRoute('device');
-  r.state.onRelayEvent(EV, '192.168.1.50');
+  r.state.onRelayEvent(EV, '192.168.1.50', 0);
   await r.state.setRoute('orbstack');
   assert.equal(r.state.status().relay, null);
   assert.equal(r.state.status().relayIp, null);
@@ -322,18 +329,18 @@ await test('a route change clears the relay progress and the stored relay IP', a
 await test('the token is in no status, broadcast or settings snapshot', async () => {
   const r = rig();
   await r.state.setRoute('device');
-  r.state.onRelayEvent(EV, '192.168.1.50');
-  const token = r.store.current.token!;
+  r.state.onRelayEvent(EV, '192.168.1.50', 0);
+  const token = r.row()!.token!;
   assert.ok(!JSON.stringify(r.state.status()).includes(token));
   assert.ok(!JSON.stringify(r.published).includes(token));
   const snap = new PersistedSettings(`${tjs.tmpDir}/pairing-route-tok-${tjs.pid}`);
-  snap.setPairingRoute({ route: 'device', token });
+  snap.setPairingRoute(d0({ route: 'device', token }));
   assert.ok(!snap.json().includes(token));
   r.state.stop();
 });
 
 await test('supported:false never spawns, reads the version or persists', async () => {
-  const r = rig({ supported: false }, { route: 'wsl' });
+  const r = rig({ supported: false }, d0({ route: 'wsl' }));
   await r.state.start();
   r.state.applyPersistedMdns();
   r.state.syncPaired();
@@ -343,7 +350,93 @@ await test('supported:false never spawns, reads the version or persists', async 
   assert.deepEqual(r.log, []);
   assert.deepEqual(r.published, []);
   assert.equal(r.state.status().supported, false);
-  assert.equal(r.store.current.route, 'wsl');
+  assert.equal(r.row()?.route, 'wsl');
+});
+
+await test('two docks: own tokens, events update only their dock, paired is per dock', async () => {
+  const r = rig();
+  r.setDocks([0, 1]);
+  await r.state.setRoute('device', 0);
+  await r.state.setRoute('orbstack', 1);
+  const [t0, t1] = [r.row(0)!.token!, r.row(1)!.token!];
+  assert.notEqual(t0, t1);
+  assert.deepEqual(r.state.scriptTokens(), [
+    { dock: 0, token: t0 },
+    { dock: 1, token: t1 },
+  ]);
+  r.state.onRelayEvent(EV, '192.168.1.50', 1);
+  const s = r.state.status();
+  assert.equal(s.relay, null, 'top level is dock 0');
+  assert.equal(s.docks.length, 2);
+  assert.equal(s.docks[0]!.relay, null);
+  assert.equal(s.docks[1]!.relay?.stage, 'running');
+  assert.equal(r.row(1)?.relayIp, '192.168.1.50');
+  assert.equal(r.row(0)?.relayIp, undefined);
+  r.state.onRelayEvent({ ...EV, stage: 'installing' }, '192.168.1.51', 0);
+  assert.equal(r.state.status().docks[1]!.relay?.stage, 'running');
+  assert.equal(r.state.status().relay?.stage, 'installing');
+  r.published.length = 0;
+  r.setPaired(true, 1);
+  r.state.syncPaired();
+  assert.equal(r.published.length, 1);
+  assert.deepEqual(
+    r.state.status().docks.map((d) => d.paired),
+    [false, true],
+  );
+  assert.equal(r.state.status().paired, false);
+  // A dock that is not a script route ignores events.
+  await r.state.setRoute('none', 1);
+  r.state.onRelayEvent(EV, '192.168.1.52', 1);
+  assert.equal(r.state.status().docks.find((d) => d.dock === 1)?.relay ?? null, null);
+  r.state.stop();
+});
+
+await test('mDNS stays off while any dock has a relay route', async () => {
+  const r = rig();
+  r.setDocks([0, 1]);
+  await r.state.setRoute('device', 0);
+  await r.state.setRoute('container', 1);
+  r.log.length = 0;
+  await r.state.setRoute('none', 0);
+  assert.deepEqual(
+    r.log.filter((l) => l.startsWith('mdns')),
+    ['mdns(true)'],
+  );
+  await r.state.setRoute('none', 1);
+  assert.deepEqual(
+    r.log.filter((l) => l.startsWith('mdns')),
+    ['mdns(true)', 'mdns(false)'],
+  );
+});
+
+await test('downgrade sets every dock; wsl is refused while another dock owns it', async () => {
+  const r = rig();
+  r.setDocks([0, 1]);
+  await r.state.setRoute('wsl', 0);
+  r.log.length = 0;
+  await r.state.setRoute('wsl', 1);
+  assert.deepEqual(r.log, [], 'dock 1 cannot take the WSL route');
+  assert.equal(r.row(1), undefined);
+  await r.state.setRoute('downgrade', 1);
+  assert.deepEqual(
+    r.state.status().docks.map((d) => d.route),
+    ['downgrade', 'downgrade'],
+  );
+  assert.ok(r.log.includes('wsl(false)'), 'the WSL relay of dock 0 stops');
+  assert.ok(r.log.includes('mdns(false)'));
+});
+
+await test('a saved route outlives an unplugged dock and still lists it', () => {
+  const r = rig({}, { docks: { '1': { route: 'downgrade' } } });
+  r.setDocks([0]);
+  assert.deepEqual(
+    r.state.status().docks.map((d) => [d.dock, d.route]),
+    [
+      [0, 'none'],
+      [1, 'downgrade'],
+    ],
+  );
+  assert.equal(r.state.status().route, 'none');
 });
 
 // HTTP surface (POSTs carry a body: tjs fetch hangs the next request after an empty-body POST): the controller without a port, then with a counting fake.
@@ -357,6 +450,9 @@ const post = (path: string, body: string): Promise<Response> =>
     headers: { 'Content-Type': 'application/json' },
     body,
   });
+
+const get = (q: string): Promise<Response> =>
+  fetch(`${base}/api/pairing-route/command?kind=curl${q}`);
 
 try {
   await test('without a port: unsupported status, empty probe, no-op writes', async () => {
@@ -374,14 +470,19 @@ try {
   let probes = 0;
   const calls: string[] = [];
   const fake = rig();
+  fake.setDocks([0, 1]);
+  const cmds: string[] = [];
   ui.pairingRoute.attach({
     status: () => fake.state.status(),
-    setRoute: (r) => {
-      calls.push(r);
-      return fake.state.setRoute(r);
+    setRoute: (r, dock) => {
+      calls.push(`${r}@${dock}`);
+      return fake.state.setRoute(r, dock);
     },
     dismiss: () => fake.state.dismiss(),
-    command: () => Promise.resolve(null),
+    command: (kind, dock) => {
+      cmds.push(`${kind}@${dock}`);
+      return Promise.resolve(`cmd-${dock}`);
+    },
     probe: () => {
       probes++;
       return Promise.resolve({
@@ -417,7 +518,29 @@ try {
     assert.equal(((await res.json()) as PairingRouteStatus).route, 'downgrade');
     const got = (await (await fetch(`${base}/api/pairing-route`)).json()) as PairingRouteStatus;
     assert.equal(got.route, 'downgrade');
-    assert.deepEqual(calls, ['downgrade']);
+    assert.deepEqual(calls, ['downgrade@0']);
+  });
+
+  await test('POST dock: a running dock passes through, anything else is a 400', async () => {
+    calls.length = 0;
+    const ok = await post('/api/pairing-route', '{"route":"device","dock":1}');
+    assert.equal(ok.status, 200);
+    assert.deepEqual(calls, ['device@1']);
+    for (const dock of ['2', '-1', '1.5', '"1"', 'null', '99']) {
+      const body = `{"route":"none","dock":${dock}}`;
+      const bad = await post('/api/pairing-route', body);
+      // null means absent (dock 0), the rest is rejected before the port is reached.
+      assert.equal(bad.status, dock === 'null' ? 200 : 400, body);
+    }
+    assert.deepEqual(calls, ['device@1', 'none@0']);
+  });
+
+  await test('GET command passes the dock; an unknown dock is a 400', async () => {
+    assert.equal(((await (await get('')).json()) as { command: string }).command, 'cmd-0');
+    assert.equal(((await (await get('&dock=1')).json()) as { command: string }).command, 'cmd-1');
+    assert.equal((await get('&dock=2')).status, 400);
+    assert.equal((await get('&dock=x')).status, 400);
+    assert.deepEqual(cmds, ['curl@0', 'curl@1']);
   });
 
   await test('POST dismiss persists the flag', async () => {

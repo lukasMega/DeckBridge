@@ -26,6 +26,7 @@ function route(over: Partial<PairingRouteStatus> = {}): PairingRouteStatus {
     relay: null,
     paired: false,
     wizardDismissed: false,
+    docks: [],
     ...over,
   };
 }
@@ -382,6 +383,108 @@ async function containerFlow(t: Ctx, setProbe: (p: PairingProbe) => void): Promi
   setProbe(PROBE);
 }
 
+const deckUi = (index: number, modelName: string): object => ({
+  index,
+  modelName,
+  primaryPort: 5343 + 2 * index,
+});
+const dockRow = (dock: number, kind: PairingRouteStatus['route'] = 'none'): object => ({
+  dock,
+  route: kind,
+  relayIp: null,
+  relayVersion: null,
+  versionMismatch: false,
+  announcedAt: null,
+  relay: null,
+  paired: false,
+});
+
+/** Opens the wizard on `dock` with the given dock rows and walks to the screen after "device". */
+async function openOnDock(
+  t: Ctx,
+  rows: object[],
+  dock: number,
+  otherDevice: string,
+): Promise<void> {
+  patch({
+    status: {
+      ...getSnapshot().status,
+      docks: [deckUi(0, 'Mirabox 293'), deckUi(1, 'AKP05E')].slice(0, rows.length) as never,
+    },
+    pairingWizardDock: dock,
+  });
+  await t.mount({ wizardDismissed: true, docks: rows as never });
+  patch({ pairingWizardOpen: true });
+  await act(() => render(<Stage />, t.root));
+  await t.next();
+  await press(t.choice('On this computer'));
+  await t.next();
+  await t.next();
+  await press(t.choice(otherDevice));
+  await t.next();
+}
+
+async function multiDock(t: Ctx): Promise<void> {
+  const rows = [dockRow(0), dockRow(1)];
+  await openOnDock(t, rows, 1, 'Yes');
+  t.check(
+    t.q('#pairing-wizard')!.textContent.includes('Which deck is this for?'),
+    'Two docks: the picker shows',
+  );
+  t.check(
+    t.choice('AKP05E')?.getAttribute('aria-pressed') === 'true' &&
+      t.choice('Mirabox 293')?.textContent.includes('Dock 1 · port 5343') === true,
+    'The picker preselects the dock the wizard opened on and shows the port',
+  );
+  await t.next();
+  await press(t.choice('Relay on another device'));
+  await t.next();
+  t.check(
+    t.calls.includes('POST /api/pairing-route {"route":"device","dock":1}'),
+    `Choosing a route for dock 1 posts the dock (${t.calls.join(' ; ')})`,
+  );
+  t.check(
+    t.calls.includes('GET /api/pairing-route/command?kind=curl&dock=1 '),
+    'The command fetch names the dock',
+  );
+  await act(() => sleep(30));
+  const chips = [...t.root.querySelectorAll<HTMLElement>('button.addr-chip')];
+  t.check(
+    chips.some((b) => b.ariaLabel?.includes('--target-port 5345')),
+    'The manual command targets the dock port',
+  );
+  t.check(
+    t.q('#pairing-wizard')!.textContent.includes('for AKP05E'),
+    'The setup title names the deck',
+  );
+  await press(t.q('#pw-cancel'));
+  patch({ pairingWizardOpen: false });
+  await act(() => render(null, t.root));
+
+  // Dock 0 owns WSL: the option is off for dock 1.
+  await openOnDock(t, [dockRow(0, 'wsl'), dockRow(1)], 1, 'No, only this computer');
+  await t.next();
+  const wsl = t.choice('Relay in WSL');
+  t.check(
+    wsl?.hasAttribute('disabled') === true && wsl.textContent.includes('Mirabox 293 uses it'),
+    'WSL is disabled for another dock and says why',
+  );
+  await press(t.q('#pw-cancel'));
+  patch({ pairingWizardOpen: false });
+  await act(() => render(null, t.root));
+
+  // One dock: no picker, same steps as before.
+  await openOnDock(t, [dockRow(0)], 0, 'Yes');
+  t.check(
+    !t.q('#pairing-wizard')!.textContent.includes('Which deck') &&
+      t.q('#pairing-wizard')!.textContent.includes('Choose a fix'),
+    'One dock: no picker',
+  );
+  await press(t.q('#pw-cancel'));
+  patch({ pairingWizardOpen: false });
+  await act(() => render(null, t.root));
+}
+
 async function banner(t: Ctx): Promise<void> {
   const shown = async (over: Partial<PairingRouteStatus> | null): Promise<boolean> => {
     patch({ pairingRoute: over === null ? null : route(over) });
@@ -412,8 +515,14 @@ export async function runPairingWizard(root: HTMLElement, check: Check): Promise
         command: `${url.endsWith('wget') ? 'wget -qO-' : 'curl -fsSL'} "http://192.168.1.5:44661/relay.sh?t=tok" | sh`,
       };
     } else if (url === '/api/pairing-route/dismiss') reply = route({ wizardDismissed: true });
-    else if (url === '/api/pairing-route') reply = route(JSON.parse(body) as object);
-    else if (url === '/api/elgato-app/status') reply = { running: true, supported: true };
+    else if (url === '/api/pairing-route') {
+      // Like the server: the posted route lands on its dock's row (dock 0 = top level).
+      const b = JSON.parse(body) as { route: PairingRouteStatus['route']; dock?: number };
+      const docks = (getSnapshot().pairingRoute?.docks ?? []).map((d) =>
+        d.dock === (b.dock ?? 0) ? { ...d, route: b.route } : d,
+      );
+      reply = route({ ...(b.dock ? {} : { route: b.route }), docks });
+    } else if (url === '/api/elgato-app/status') reply = { running: true, supported: true };
     return Promise.resolve(new Response(JSON.stringify(reply), { status: 200 }));
   }) as typeof fetch;
   const t = makeCtx(root, check, calls);
@@ -426,6 +535,7 @@ export async function runPairingWizard(root: HTMLElement, check: Check): Promise
     await containerFlow(t, (p) => {
       probe = p;
     });
+    await multiDock(t);
     await banner(t);
   } finally {
     globalThis.fetch = original;
@@ -434,6 +544,8 @@ export async function runPairingWizard(root: HTMLElement, check: Check): Promise
       pairingWizardOpen: before.pairingWizardOpen,
       pairingWizardRestart: before.pairingWizardRestart,
       wslRelay: before.wslRelay,
+      status: before.status,
+      pairingWizardDock: before.pairingWizardDock,
     });
     await act(() => render(null, root));
   }

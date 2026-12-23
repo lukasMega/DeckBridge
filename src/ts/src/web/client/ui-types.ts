@@ -46,6 +46,7 @@ export type {
 export type { ExtensionInfo, ExtensionsView } from '../contract-extensions.js';
 export type { WslRelayStatus } from '../contract-wsl-relay.js';
 export type {
+  PairingDockStatus,
   PairingProbe,
   PairingRoute,
   PairingRouteStatus,

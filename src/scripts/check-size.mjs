@@ -16,7 +16,8 @@ const BUDGETS = {
   // Relay details in Settings pairing row (2026-11-20): measured 213,796 + 1%.
   // Apple container route + Logs chip (2026-11-22): measured 215,983, +17 B.
   // One-click upgrade banner + Install button (2026-11-24): measured 217,110 + 1%.
-  'ui.js': 219_300,
+  // Relay per dock: wizard dock picker + Settings rows per dock (2026-12-23): measured 221,275 + 1%.
+  'ui.js': 223_500,
   'deck.js': 30_106,
   // Device verify wizard (2026-10-22); D200 info window card (2026-11-18): measured 37,448 + 1%.
   'css total': 37_830,

@@ -8,7 +8,7 @@ import { createProbeRunner, probePairing } from '../infra/pairing-probe.js';
 import { mdnsDisabled } from '../shared/cli.js';
 import { log } from '../shared/logger.js';
 import { relayTarget } from '../infra/wsl-relay-parse.js';
-import { bindAddr, ELGATO_TCP_PORT, webuiBindAddr } from '../shared/types.js';
+import { bindAddr, dockPrimaryPort, ELGATO_TCP_PORT, webuiBindAddr } from '../shared/types.js';
 import { RELAY_SCRIPT_PATH } from '../web/server/relay-script.js';
 import { deviceScript } from '../web/server/relay-script-device.js';
 import { RelayScriptServer } from '../web/server/relay-script-server.js';
@@ -57,27 +57,29 @@ export function wirePairingRoute(
   // one of them is selected.
   const scriptServer = new RelayScriptServer({
     listenIp: bindAddr(),
-    token: () => state.scriptToken(),
-    script: ({ token, port }) => {
+    tokens: () => state.scriptTokens(),
+    script: ({ token, port, dock }) => {
       const target = relayTarget(bindAddr(), lanIp());
       if (!('ip' in target)) return null;
       // One script for both routes, so OrbStack reports progress like any other device.
       return deviceScript({
         version: __VERSION__,
         target: target.ip,
-        targetPort: ELGATO_TCP_PORT,
+        targetPort: dockPrimaryPort(dock),
+        dock,
         scriptPort: port,
         token,
       });
     },
-    onEvent: (ev, ip) => state.onRelayEvent(ev, ip),
+    onEvent: (ev, ip, dock) => state.onRelayEvent(ev, ip, dock),
     log: (level, msg) => log(level, 'pairing', msg),
   });
   // The one line the wizard shows; the token only ever travels in this reply (PW-D18).
   const relayCommand = async (
     kind: 'curl' | 'wget' | 'node' | 'container',
+    dock: number,
   ): Promise<string | null> => {
-    const token = state.scriptToken();
+    const token = state.scriptTokens().find((t) => t.dock === dock)?.token ?? null;
     const target = relayTarget(bindAddr(), lanIp());
     if (token === null || !('ip' in target)) return null;
     const url = `http://${target.ip}:${await scriptServer.reservePort()}${RELAY_SCRIPT_PATH}?t=${token}`;
@@ -101,12 +103,13 @@ export function wirePairingRoute(
     wsl,
     applyMdns,
     readElgatoVersion: elgatoAppVersion,
-    paired: () => primaryDock.childHasClient,
+    paired: (dock) => driverManager.dock(dock)?.cora.childHasClient ?? false,
+    dockIndexes: () => driverManager.getDockStatuses().map((d) => d.index),
     newToken: randomToken,
     now: Date.now,
     onStatus: (s) => {
       webui.pairingRoute.publish(s);
-      if (isScriptRoute(s.route)) void scriptServer.start();
+      if (s.docks.some((d) => isScriptRoute(d.route))) void scriptServer.start();
       else void scriptServer.stop();
     },
   });
@@ -135,7 +138,7 @@ export function wirePairingRoute(
   };
   webui.pairingRoute.attach({
     status: () => state.status(),
-    setRoute: (r) => state.setRoute(r),
+    setRoute: (r, dock) => state.setRoute(r, dock),
     dismiss: () => state.dismiss(),
     probe,
     command: relayCommand,

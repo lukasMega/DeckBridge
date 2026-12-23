@@ -152,7 +152,7 @@ DeckBridge is for personal and hobby use, and does not replace the Elgato Networ
 2. **The card turns green** ("Paired") when the app connects. The app remembers paired docks.
 3. **Click a card to select it.** The selected deck gets the live preview and brightness slider. Each deck keeps its own brightness (also set from the Elgato app, unless "Ignore brightness from Elgato app" is on).
 
-Every dock needs its **own IP address** in the Elgato app: see [one dock per IP address](./browser-deck.md#one-dock-per-ip-address). A phone or tablet can be an extra dock: see the [Browser deck](./browser-deck.md).
+Every dock needs its **own IP address** in the Elgato app: see [one dock per IP address](./browser-deck.md#one-dock-per-ip-address). A phone or tablet can be an extra dock: see the [Browser deck](./browser-deck.md). With Stream Deck app 7.6.1+ or 8.0 on the same computer, each deck also needs its own relay: see [Two or more decks](./elgato-same-computer.md#multi-deck).
 
 <details>
 <summary>Advanced: choosing decks, unplugging, single instance</summary>

@@ -1,5 +1,6 @@
 // Load/import guards for settings.json sections, split from settings.ts to keep it under the line limit.
 import type {
+  DockRoute,
   ExtensionGrant,
   PairingRouteSettings,
   Settings,
@@ -9,6 +10,7 @@ import { isModelOverridesRecord, validateModelOverride } from '../devices/model-
 import { findModelById } from '../devices/registry.js';
 import type { DeviceModelOverride } from '../devices/driver.js';
 import { log } from '../shared/logger.js';
+import { MAX_DOCKS } from '../shared/types.js';
 import { isIPv4 } from './wsl-relay-parse.js';
 import {
   DEFAULT_BROWSER_DECK_PROFILE,
@@ -139,31 +141,87 @@ const PAIRING_TOKEN = /^[0-9a-f]{32}$/;
 function migrateWslRelay(legacy: unknown): PairingRouteSettings | undefined {
   const old = sanitizeWslRelay(legacy);
   if (!old) return undefined;
-  return { route: old.enabled ? 'wsl' : 'none', ...(old.lastIp ? { wslLastIp: old.lastIp } : {}) };
+  const row: DockRoute = { route: old.enabled ? 'wsl' : 'none' };
+  if (old.lastIp) row.wslLastIp = old.lastIp;
+  return { docks: { '0': row } };
 }
 
-/** A saved `pairingRoute`, or undefined when absent/malformed; bad fields are dropped alone.
- *  Without one, a valid legacy `wslRelay` section migrates in. */
+/** One dock row, or undefined when its route is unknown; bad fields are dropped alone. */
+function sanitizeDockRoute(r: Record<string, unknown>): DockRoute | undefined {
+  if (typeof r.route !== 'string' || !PAIRING_ROUTES.includes(r.route)) return undefined;
+  return {
+    route: r.route as DockRoute['route'],
+    ...(isIp(r.wslLastIp) ? { wslLastIp: r.wslLastIp } : {}),
+    ...(typeof r.token === 'string' && PAIRING_TOKEN.test(r.token) ? { token: r.token } : {}),
+    ...(isIp(r.relayIp) ? { relayIp: r.relayIp } : {}),
+  };
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+function sanitizeDocks(raw: unknown): Record<string, DockRoute> {
+  const docks: Record<string, DockRoute> = {};
+  if (raw === undefined) return docks;
+  if (!isRecord(raw)) {
+    log('warn', 'settings', 'pairingRoute.docks: not an object map — ignoring');
+    return docks;
+  }
+  for (const [key, row] of Object.entries(raw)) {
+    const i = Number(key);
+    const clean =
+      isRecord(row) && Number.isInteger(i) && String(i) === key && i >= 0 && i < MAX_DOCKS;
+    const dock = clean ? sanitizeDockRoute(row) : undefined;
+    if (dock) docks[key] = dock;
+    else log('warn', 'settings', `pairingRoute.docks["${key}"]: invalid — dropped`);
+  }
+  return docks;
+}
+
+/** A saved `pairingRoute`, or undefined when absent/malformed; bad fields and dock rows are dropped
+ *  alone. The old flat record (one route for the whole install) becomes dock 0. Without a record,
+ *  a valid legacy `wslRelay` section migrates in. */
 export function sanitizePairingRoute(
   v: unknown,
   legacy: unknown,
 ): PairingRouteSettings | undefined {
   if (v === undefined) return migrateWslRelay(legacy);
-  if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined;
-  const r = v as Record<string, unknown>;
-  if (typeof r.route !== 'string' || !PAIRING_ROUTES.includes(r.route)) return undefined;
-  return {
-    route: r.route as PairingRouteSettings['route'],
-    ...(isIp(r.wslLastIp) ? { wslLastIp: r.wslLastIp } : {}),
-    ...(typeof r.token === 'string' && PAIRING_TOKEN.test(r.token) ? { token: r.token } : {}),
-    ...(isIp(r.relayIp) ? { relayIp: r.relayIp } : {}),
-    ...(r.wizardDismissed === true ? { wizardDismissed: true } : {}),
-  };
+  if (!isRecord(v)) return undefined;
+  const out: PairingRouteSettings = {};
+  if (v.wizardDismissed === true) out.wizardDismissed = true;
+  if ('route' in v) {
+    const flat = sanitizeDockRoute(v);
+    if (!flat) return undefined;
+    out.docks = { '0': flat };
+  } else {
+    const docks = sanitizeDocks(v.docks);
+    if (Object.keys(docks).length > 0) out.docks = docks;
+  }
+  return out;
 }
 
-/** The `pairingRoute` entry of a settings snapshot; omitted while it is still the default. */
+/** The `pairingRoute` entry of a settings snapshot; omitted while it is still the default
+ *  (no dismissal and every dock a bare `none`, so a kept token or WSL IP still persists). */
 export function pairingRouteEntry(v: PairingRouteSettings): {
   pairingRoute?: PairingRouteSettings;
 } {
-  return v.route === 'none' && Object.keys(v).length === 1 ? {} : { pairingRoute: v };
+  const idle = Object.values(v.docks ?? {}).every(
+    (d) => d.route === 'none' && Object.keys(d).length === 1,
+  );
+  return v.wizardDismissed !== true && idle ? {} : { pairingRoute: v };
+}
+
+/** A copy of a settings `pairingRoute` (typed or parsed JSON, flat or per-dock) without any
+ *  token; the same object when it holds none. */
+export function stripPairingTokens<T extends { token?: unknown; docks?: Record<string, object> }>(
+  v: T,
+): T {
+  const rows = Object.entries(v.docks ?? {}) as [string, { token?: unknown }][];
+  if (v.token === undefined && !rows.some(([, d]) => d.token !== undefined)) return v;
+  const out: T = { ...v };
+  delete out.token;
+  if (v.docks) {
+    out.docks = Object.fromEntries(rows.map(([k, { token: _t, ...rest }]) => [k, rest]));
+  }
+  return out;
 }

@@ -2,7 +2,7 @@
 // so dock.ts stays under the line-count cap.
 import { log } from '../shared/logger.js';
 import {
-  ELGATO_TCP_PORT,
+  dockPrimaryPort,
   ELGATO_CHILD_PORT,
   CORA_PORT_STRIDE,
   DEFAULT_DOCK_FIRMWARE_VERSION,
@@ -74,7 +74,7 @@ export interface DockSlot {
 export function dockSlot(index: number, identity: DeviceIdentitySettings): DockSlot {
   return {
     index,
-    primaryPort: ELGATO_TCP_PORT + CORA_PORT_STRIDE * index,
+    primaryPort: dockPrimaryPort(index),
     childPort: ELGATO_CHILD_PORT + CORA_PORT_STRIDE * index,
     deviceKey: identity.deviceKey,
     mdnsServiceName: identity.mdnsServiceName,

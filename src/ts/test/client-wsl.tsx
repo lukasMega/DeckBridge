@@ -37,6 +37,7 @@ function route(over: Partial<PairingRouteStatus>): PairingRouteStatus {
     relay: null,
     paired: false,
     wizardDismissed: false,
+    docks: [],
     ...over,
   };
 }

@@ -15,6 +15,7 @@ Turn on debug logging, reproduce the problem, create a diagnostics report, attac
 - **Ports 5343/5344 busy** — stop any other DeckBridge, Network Dock or ESP32 bridge.
 - **Web UI not on 3000** — if 3000 is busy, DeckBridge uses a free port in 33011–33099. Use tray → **Open Web UI**, or the `WebUI: http://localhost:<port>` log line. `--webui-port <n>` pins a port; startup fails if it is busy.
 - **Elgato app will not pair another dock** — one dock per IP address. See [one dock per IP address](./browser-deck.md#one-dock-per-ip-address).
+- **Second deck does not pair with Stream Deck app 7.6.1+ / 8.0** — each deck needs its own relay with its own IP. See [Two or more decks](./elgato-same-computer.md#multi-deck).
 - **Browser deck problems** — see [Browser deck → Troubleshooting](./browser-deck.md#troubleshooting).
 - **No device found** — check the USB cable. macOS: grant Input Monitoring. Linux: install the [udev rule](./features.md#permissions).
 - **Deck disconnects and reconnects** — use a good USB cable, 1.5 m at most, and plug it straight into a USB port on the computer, not into an external USB hub.
@@ -31,6 +32,7 @@ Turn on debug logging, reproduce the problem, create a diagnostics report, attac
 - **Deck disappears from the Stream Deck app after I restart DeckBridge (relay)** — the relay holds the app's connection only for `--hold-seconds` (default 60). Restart DeckBridge within that time. If the relay log shows `hold expired`, raise `--hold-seconds` and restart the relay. Check the relay is still running. See [Restarting DeckBridge](./elgato-same-computer.md#restart).
 - **Stream Deck app never connects to a relay on a Mac, relay logs nothing** — macOS blocks the app from the local network (an OrbStack machine counts too). See [Stream Deck app blocked from the local network](./elgato-same-computer.md#macos-local-network).
 - **D200 info window stats read 0 or look off** — on non-English Windows the built-in sampler cannot read its counters and shows 0. On macOS, memory counts inactive cache. See [D200 info window](./plugin-widgets.md#built-in-stats-sources), or use a stats plugin.
+- **Mirabox 293S shows a new name or needs pairing again after a replug** — older settings could hold two identity rows for one 293S. DeckBridge now merges them on start: it keeps the row the Elgato app paired with and your custom mDNS name. The log shows `merged two identities for one unit`. If the app still shows a new deck, pair it one last time.
 - **AJAZZ AKP05E panel stuck** — unplug it, wait, reconnect. DeckBridge sends the full init sequence on open (`CRT VER`, then `DIS`, `LIG`, `CLE 0xff`, `STP`) and nothing on close. Do not send other reset commands.
 
 </details>

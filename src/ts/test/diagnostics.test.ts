@@ -148,14 +148,25 @@ test('every section is present with populated sources', () => {
   }
 });
 
-test('the pairing-route script token never reaches the report', () => {
-  const token = 'ab'.repeat(16);
+test('the pairing-route script token of every dock never reaches the report', () => {
+  const [t0, t1, flat] = ['ab', 'cd', 'ef'].map((x) => x.repeat(16)) as [string, string, string];
   const report = buildDiagnostics({
     header: fullSources().header,
-    settingsJson: JSON.stringify({ pairingRoute: { route: 'device', token } }),
+    settingsJson: JSON.stringify({
+      pairingRoute: {
+        docks: { '0': { route: 'device', token: t0 }, '1': { route: 'orbstack', token: t1 } },
+      },
+    }),
   });
-  assert.ok(!report.includes(token));
-  assert.ok(report.includes('"route": "device"'));
+  assert.ok(!report.includes(t0) && !report.includes(t1));
+  assert.ok(report.includes('"route": "orbstack"'));
+  // The CLI path can read a file written by an older DeckBridge.
+  const old = buildDiagnostics({
+    header: fullSources().header,
+    settingsJson: JSON.stringify({ pairingRoute: { route: 'device', token: flat } }),
+  });
+  assert.ok(!old.includes(flat));
+  assert.ok(old.includes('"route": "device"'));
 });
 
 test('pairing route renders one status line', () => {
@@ -172,6 +183,7 @@ test('pairing route renders one status line', () => {
       relay: null,
       paired: true,
       wizardDismissed: false,
+      docks: [],
     },
   });
   assert.ok(report.includes('route=wsl relayIp=172.20.1.5 paired=true elgato=7.6.1'));

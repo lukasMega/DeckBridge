@@ -12,6 +12,7 @@ import { postJson } from '../lib/ui-api.js';
 import { Feedback, useAsyncAction, type AsyncAction } from '../lib/ui-async.js';
 import type { WslRelayState } from '../../contract-wsl-relay.js';
 import type { PairingRouteStatus, WslRelayStatus } from '../ui-types.js';
+import { forDock, wslOwner } from './pairing-wizard/dock-status.js';
 import { isRelayRoute } from './pairing-wizard/routes.js';
 import { CopyChip } from './controls.js';
 import { wslRelayFailed, STUCK_MS, wslRelaySteps, type WslStep } from './wsl-relay-steps.js';
@@ -74,12 +75,17 @@ export function WslRelaySteps({
   onTurnedOff,
 }: Readonly<{ onTurnedOff: () => void }>): preact.JSX.Element | null {
   const s = useStore((st) => st.wslRelay);
+  const owner = useStore((st) => wslOwner(st.pairingRoute) ?? 0);
   const action = useAsyncAction();
   const stuck = useStuck(s?.state);
   if (!s?.supported) return null;
   const turnOff = (): Promise<void> =>
     action.run(async () => {
-      const next = await postJson<PairingRouteStatus>('/api/pairing-route', { route: 'none' });
+      // The WSL route belongs to one dock; only past dock 0 does the body carry it.
+      const next = await postJson<PairingRouteStatus>('/api/pairing-route', {
+        route: 'none',
+        ...(owner > 0 && { dock: owner }),
+      });
       patch({ pairingRoute: next });
       onTurnedOff();
     }, 'Could not reach DeckBridge.');
@@ -109,9 +115,15 @@ export function WslRelaySteps({
 /** "via relay · <ip> Copy" in the ready screen's status row, for any relay route. */
 export function WslReadyLine(): preact.JSX.Element | null {
   const s = useStore((st) => st.pairingRoute);
+  // The WSL dock when there is one, else the first dock with a relay (dock 0 alone with one deck).
+  const d = useStore((st) => {
+    const p = st.pairingRoute;
+    if (p === null || !p.supported) return null;
+    return forDock(p, wslOwner(p) ?? p.docks.find((x) => isRelayRoute(x.route))?.dock ?? 0);
+  });
   const { status, copy } = useCopyText();
-  if (!s?.supported || !isRelayRoute(s.route) || !s.relayIp) return null;
-  const ip = s.relayIp;
+  if (!s?.supported || !d || !isRelayRoute(d.route) || !d.relayIp) return null;
+  const ip = d.relayIp;
   return (
     <span class="ready-status-device wsl-ready">
       via relay · {ip}{' '}

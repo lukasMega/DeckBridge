@@ -20,7 +20,7 @@ import type {
   TouchStripZoneFit,
   WideKeyConfig,
 } from '../shared/types.js';
-import { DEFAULT_TOUCH_STRIP_OPTIONS } from '../shared/types.js';
+import { DEFAULT_TOUCH_STRIP_OPTIONS, MDNS_SERVICE_NAME } from '../shared/types.js';
 import type { PageDefinition } from '../shared/page-config.js';
 import type { DeviceModelId, DeviceModelOverride } from '../devices/driver.js';
 import type { UpdateState } from './update-check.js';
@@ -137,15 +137,21 @@ export interface WslRelaySettings {
   lastIp?: string;
 }
 
-/** How this install works around Stream Deck app 7.6.1+ refusing a dock at its own IP (issue #257).
+/** How one dock works around Stream Deck app 7.6.1+ refusing a dock at its own IP (issue #257).
  *  The route union duplicates web/contract-pairing-route.ts: infra can't import web. */
-export interface PairingRouteSettings {
+export interface DockRoute {
   route: 'none' | 'downgrade' | 'wsl' | 'device' | 'container' | 'orbstack';
+  /** Only the dock that owns the WSL route. */
   wslLastIp?: string;
   /** Script token (32 hex chars). Never logged, never in diagnostics. */
   token?: string;
   relayIp?: string;
+}
+
+/** Key = dock index as a string; a dock without a row has route 'none'. */
+export interface PairingRouteSettings {
   wizardDismissed?: boolean;
+  docks?: Record<string, DockRoute>;
 }
 
 export interface Settings {
@@ -288,30 +294,36 @@ const MIRABOX_V1_SHARED_SERIAL = '355499441494';
 // pre-existing bare shared-serial entry can only have come from a 293S.
 const MIRABOX_V1_SHARED_SERIAL_MODEL_ID = 'mirabox-293s';
 
-/** Type guard: `d` is an object whose `deviceKey` field equals `key`. Module-scoped (not
- *  a closure) — it captures nothing from `migrateSharedSerialEntries`. */
-function isEntryWithKey(d: unknown, key: string): d is { deviceKey: string } {
-  return typeof d === 'object' && d !== null && (d as { deviceKey?: unknown }).deviceKey === key;
-}
-
-/** One-shot migration: rewrite a pre-fix bare `usb:355499441494` settings entry to the
- *  model-suffixed key the fixed `deviceKeyFor()` now produces for a 293S, so the same
- *  physical unit keeps its MAC/serial/mDNS name instead of looking like a brand-new
- *  device (which would force an Elgato re-pair). Only migrates when unambiguous: exactly
- *  one bare entry, and no suffixed entry already present. Two or more bare entries were
- *  already colliding before this fix — guessing which one is "the" 293S would be worse
- *  than leaving them alone (both simply re-pair). Mutates `devices` in place. */
-function migrateSharedSerialEntries(devices: unknown[]): void {
+/** Rewrite a pre-fix bare `usb:355499441494` row to the 293S's model-suffixed key, so
+ *  the unit keeps its identity. If a suffixed row exists too, merge: the paired row wins
+ *  (else the suffixed one), a non-default mDNS name carries over. Two rows for one unit
+ *  flipped its identity on replug: .claude/plans/2026-09-28_293s-identity-flip.md.
+ *  Expects validated rows with unique keys (PersistedSettings.loadDevices). */
+export function migrateSharedSerialEntries(
+  devices: DeviceIdentitySettings[],
+): DeviceIdentitySettings[] {
   const bareKey = `${SERIAL_KEY_PREFIX}${MIRABOX_V1_SHARED_SERIAL}`;
   const suffixedKey = `${bareKey}:${MIRABOX_V1_SHARED_SERIAL_MODEL_ID}`;
-
-  const bareEntries = devices.filter((d) => isEntryWithKey(d, bareKey));
-  const [bareEntry] = bareEntries;
-  if (bareEntries.length !== 1 || !bareEntry) return; // 0 = nothing to do; 2+ = already colliding
-  if (devices.some((d) => isEntryWithKey(d, suffixedKey))) return; // already migrated
-
-  bareEntry.deviceKey = suffixedKey;
-  log('info', 'settings', `migrated shared-serial device identity: ${bareKey} -> ${suffixedKey}`);
+  const bare = devices.find((d) => d.deviceKey === bareKey);
+  if (!bare) return devices;
+  const suffixed = devices.find((d) => d.deviceKey === suffixedKey);
+  if (!suffixed) {
+    log('info', 'settings', `migrated shared-serial device identity: ${bareKey} -> ${suffixedKey}`);
+    return devices.map((d) => (d === bare ? { ...d, deviceKey: suffixedKey } : d));
+  }
+  const [winner, loser] =
+    bare.pairedAt !== undefined && suffixed.pairedAt === undefined
+      ? [bare, suffixed]
+      : [suffixed, bare];
+  const mdnsServiceName =
+    winner.mdnsServiceName === MDNS_SERVICE_NAME ? loser.mdnsServiceName : winner.mdnsServiceName;
+  const merged = { ...loser, ...winner, deviceKey: suffixedKey, mdnsServiceName };
+  log(
+    'warn',
+    'settings',
+    `merged two identities for one unit: kept serial ${winner.dockSerial}, dropped ${loser.dockSerial} (${suffixedKey})`,
+  );
+  return devices.filter((d) => d !== bare).map((d) => (d === suffixed ? merged : d));
 }
 
 /** Reads and parses the settings file. Returns {} on any error (missing
@@ -322,8 +334,6 @@ export async function loadSettings(dataRoot: string = defaultDataRoot()): Promis
     const bytes = await tjs.readFile(settingsPath(dataRoot));
     const parsed = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
-    const record = parsed as Record<string, unknown>;
-    if (Array.isArray(record.devices)) migrateSharedSerialEntries(record.devices);
     return parsed;
   } catch (e) {
     if ((e as { code?: string }).code !== 'ENOENT') {

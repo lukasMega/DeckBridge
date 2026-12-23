@@ -28,6 +28,7 @@ function route(over: Partial<PairingRouteStatus> = {}): PairingRouteStatus {
     },
     paired: true,
     wizardDismissed: false,
+    docks: [],
     ...over,
   };
 }
@@ -90,7 +91,12 @@ interface Ctx {
   /** Fresh store and mount of the Settings row; `open` clicks the header. */
   mount: (
     over: Partial<PairingRouteStatus>,
-    opts?: { open?: boolean; wsl?: WslRelayStatus | null; remote?: string | null },
+    opts?: {
+      open?: boolean;
+      wsl?: WslRelayStatus | null;
+      remote?: string | null;
+      docks?: object[];
+    },
   ) => Promise<void>;
   toggle: () => Promise<void>;
 }
@@ -118,6 +124,7 @@ function makeCtx(root: HTMLElement, check: Check, calls: string[]): Ctx {
         wslRelay: opts.wsl ?? null,
         status: {
           ...getSnapshot().status,
+          docks: (opts.docks ?? []) as never,
           elgatoRemoteAddr: opts.remote === undefined ? '192.168.1.20' : opts.remote,
         },
       });
@@ -209,6 +216,68 @@ async function otherRoutes(t: Ctx): Promise<void> {
   t.check(t.q('#pairing-route-details') === null, 'downgrade has no details');
 }
 
+const deck = (index: number, modelName: string): object => ({
+  index,
+  modelName,
+  primaryPort: 5343 + 2 * index,
+});
+const dockRow = (dock: number, kind: PairingRouteStatus['route']): object => ({
+  dock,
+  route: kind,
+  relayIp: kind === 'none' ? null : `192.168.1.${20 + dock}`,
+  relayVersion: '0.22.0',
+  versionMismatch: false,
+  announcedAt: null,
+  relay: kind === 'none' ? null : { ...route().relay, ip: `192.168.1.${20 + dock}` },
+  paired: false,
+});
+
+async function perDock(t: Ctx): Promise<void> {
+  const decks = [deck(0, 'Mirabox 293'), deck(1, 'AKP05E')];
+  await t.mount(
+    {
+      route: 'none',
+      docks: [dockRow(0, 'none'), dockRow(1, 'device'), dockRow(2, 'device')] as never,
+    },
+    { docks: decks },
+  );
+  const text = t.root.textContent;
+  t.check(
+    t.q('#pairing-route-status-0') === null &&
+      t.text('#pairing-route-status-1').startsWith('AKP05E · Relay on another device'),
+    'per dock: only docks with a route get a line',
+  );
+  t.check(
+    t.text('#pairing-route-status-2').startsWith('Deck 3 — not connected'),
+    'per dock: a saved dock that is not connected is listed',
+  );
+  t.check(text.includes('192.168.1.5:5345'), 'per dock: target row uses the dock port');
+  t.check(
+    t.chip('Run')?.includes('curl -fsSL') === true &&
+      t.calls.includes('GET /api/pairing-route/command?kind=curl&dock=1 '),
+    'per dock: the command is fetched for that dock',
+  );
+  await press(t.q('#pairing-route-again-1'));
+  t.check(
+    getSnapshot().pairingWizardOpen && getSnapshot().pairingWizardDock === 1,
+    'per dock: Run setup again opens the wizard on that dock',
+  );
+  patch({ pairingWizardOpen: false, pairingWizardDock: null });
+  t.calls.length = 0;
+  await press(t.q('#pairing-route-off-1'));
+  t.check(
+    t.calls.includes('POST /api/pairing-route {"route":"none","dock":1}'),
+    `per dock: Turn off posts the dock (${t.calls.join(' ; ')})`,
+  );
+  t.calls.length = 0;
+  await t.mount({});
+  await press(t.q('#pairing-route-off'));
+  t.check(
+    t.calls.includes('POST /api/pairing-route {"route":"none"}'),
+    'one dock: Turn off body is unchanged',
+  );
+}
+
 export async function runPairingSettings(root: HTMLElement, check: Check): Promise<void> {
   const before = getSnapshot();
   const original = globalThis.fetch;
@@ -230,6 +299,7 @@ export async function runPairingSettings(root: HTMLElement, check: Check): Promi
   const t = makeCtx(root, check, calls);
   try {
     await closedAndDevice(t);
+    await perDock(t);
     await problems(t);
     await wslRoute(t);
     probe = MAC_PROBE;
@@ -240,6 +310,8 @@ export async function runPairingSettings(root: HTMLElement, check: Check): Promi
       pairingRoute: before.pairingRoute,
       wslRelay: before.wslRelay,
       status: before.status,
+      pairingWizardOpen: before.pairingWizardOpen,
+      pairingWizardDock: before.pairingWizardDock,
     });
     await act(() => render(null, root));
   }

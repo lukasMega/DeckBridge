@@ -428,10 +428,11 @@ export class DriverManager extends EventEmitter {
       return null;
     }
     this.deps.webui.notifyElgatoDevicePresent(false);
+    // Registry model, not driver.model: a parked worker or live tuning can swap the latter.
     const { deviceKey, serial } = resolveRealDeviceIdentity(
       this.discovery,
       found.hidPath,
-      found.model,
+      findModelById(found.model.id) ?? found.model,
     );
     const usb = found.hidPath ? this.discovery.info(found.hidPath) : null;
     this.primary.resolveIdentity(deviceKey);

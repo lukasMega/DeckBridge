@@ -152,7 +152,7 @@ function make(over: Partial<WslRelayDeps> = {}, setup?: (r: FakeRunner) => void)
     cacheDir: 'C:\\cache',
     hostIps: () => ['192.168.1.20'],
     target: () => ({ ip: '192.168.1.20' }),
-    targetPort: 5343,
+    targetPort: () => 5343,
     lastIp: () => undefined,
     saveLastIp: (ip) => saved.push(ip),
     log: (l, m) => logs.push([l, m]),
@@ -178,6 +178,17 @@ async function until(pred: () => boolean, what: string, ms = 1500): Promise<void
 }
 
 console.log('\nwsl-relay');
+
+await test('the target port is read at every start', async () => {
+  let port = 5343;
+  const h = make({ targetPort: () => port });
+  await h.relay.setEnabled(true);
+  assert.ok(h.runner.spawns[0]!.args.join(' ').includes('--target-port 5343 '));
+  port = 5345;
+  await h.relay.setEnabled(false);
+  await h.relay.setEnabled(true);
+  assert.ok(h.runner.spawns.at(-1)!.args.join(' ').includes('--target-port 5345 '));
+});
 
 await test('happy path: checking, downloading, starting, ready, paired', async () => {
   const h = make();

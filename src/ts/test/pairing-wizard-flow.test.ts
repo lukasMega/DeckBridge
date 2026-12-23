@@ -45,6 +45,21 @@ test('screens: here goes why, device, then choose once answered', () => {
   );
 });
 
+test('screens: the dock screen shows only with several docks, right before choose', () => {
+  const base: Answers = { version: 'new', where: 'here', otherDevice: false };
+  assert.equal(screens(base).join(','), 'version,where,why,device,choose');
+  assert.equal(screens(base, true).join(','), 'version,where,why,device,dock');
+  assert.equal(
+    screens({ ...base, dock: 1, route: 'device' }, true).join(','),
+    'version,where,why,device,dock,choose,setup,add',
+  );
+  // Before the device answer there is nothing to pick a dock for.
+  assert.equal(
+    screens({ version: 'new', where: 'here' }, true).join(','),
+    'version,where,why,device',
+  );
+});
+
 test('screens: wsl and downgrade end at setup, relay routes get add', () => {
   const base: Answers = { version: 'new', where: 'here', otherDevice: false };
   const head = 'version,where,why,device,choose,setup';
@@ -97,6 +112,7 @@ function status(over: Partial<PairingRouteStatus> = {}): PairingRouteStatus {
     relay: null,
     paired: false,
     wizardDismissed: false,
+    docks: [],
     ...over,
   };
 }

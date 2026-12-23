@@ -19,7 +19,7 @@ const events: Array<{ stage: string; ip: string; selfIp?: string; t?: unknown }>
 let active: string | null = TOKEN;
 const server = new RelayScriptServer({
   listenIp: '127.0.0.1',
-  token: () => active,
+  tokens: () => (active === null ? [] : [{ dock: 0, token: active }]),
   script: ({ token, port }) => `#!/bin/sh\n# ${token} ${port}\n`,
   onEvent: (ev, ip) => events.push({ ...ev, ip }),
   log: (_level, msg) => logs.push(msg),
@@ -95,10 +95,40 @@ try {
     assert.equal(events[0]!.ip, '127.0.0.1');
   });
 
+  await test('two docks: each token serves its own script and its events carry its dock', async () => {
+    const TOKEN2 = 'c'.repeat(32);
+    const seen: number[] = [];
+    const two = new RelayScriptServer({
+      listenIp: '127.0.0.1',
+      tokens: () => [
+        { dock: 0, token: TOKEN },
+        { dock: 1, token: TOKEN2 },
+      ],
+      script: ({ dock }) => `dock ${dock}`,
+      onEvent: (_ev, _ip, dock) => seen.push(dock),
+    });
+    await two.start();
+    const p = await two.reservePort();
+    for (const [dock, token] of [
+      [0, TOKEN],
+      [1, TOKEN2],
+    ] as const) {
+      const res = await fetch(`http://127.0.0.1:${p}${RELAY_SCRIPT_PATH}?t=${token}`);
+      assert.equal(await res.text(), `dock ${dock}`);
+      const ev = await fetch(`http://127.0.0.1:${p}/relay/event`, {
+        method: 'POST',
+        body: body({ t: token }),
+      });
+      await ev.text();
+    }
+    assert.deepEqual(seen, [0, 1]);
+    await two.stop();
+  });
+
   await test('30 events a minute; bad tokens do not use the budget', async () => {
     const fresh = new RelayScriptServer({
       listenIp: '127.0.0.1',
-      token: () => TOKEN,
+      tokens: () => [{ dock: 0, token: TOKEN }],
       script: () => '',
       onEvent: () => undefined,
     });

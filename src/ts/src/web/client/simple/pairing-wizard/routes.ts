@@ -91,6 +91,14 @@ const TEXT: Record<RealRoute, { title: string; sub: string }> = {
   },
 };
 
+export const ROUTE_LABEL: Record<RealRoute, string> = {
+  downgrade: 'Stream Deck app 7.6.0',
+  wsl: 'Relay in WSL',
+  device: 'Relay on another device',
+  container: 'Relay in Apple container',
+  orbstack: 'Relay in OrbStack',
+};
+
 export function isRelayRoute(r: PairingRoute): boolean {
   return r === 'wsl' || r === 'device' || r === 'container' || r === 'orbstack';
 }

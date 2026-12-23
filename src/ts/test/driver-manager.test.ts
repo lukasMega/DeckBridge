@@ -2000,6 +2000,90 @@ await test('X2. switchMode/stopScannedDocks leave an external dock alone; remove
   assert.equal(identities.length, 0);
 });
 
+// 293S identity flip (.claude/plans/2026-09-28_293s-identity-flip.md)
+
+/** A 293S-ish worker that records its open path; `failOpens` rejects that many opens. */
+class PathRecordingDriver extends StubDockDriver {
+  deviceSerial: string | undefined = undefined;
+  deviceFirmware: string | undefined = '1.0';
+  hidPath: string | undefined = undefined;
+  failOpens = 0;
+  override open(hidPath?: string): Promise<void> {
+    if (this.failOpens-- > 0) return Promise.reject(new Error('busy'));
+    this.hidPath = hidPath;
+    return Promise.resolve();
+  }
+}
+
+function setup293s() {
+  const ctx = setup();
+  let n = 0;
+  ctx.usb.discovery.present = (m) => m.id === MIRABOX_293S_MODEL.id;
+  ctx.usb.discovery.paths = (m) => (m.id === MIRABOX_293S_MODEL.id ? [`hid:293s:${n}`] : []);
+  ctx.usb.discovery.serial = () => '355499441494';
+  const created: PathRecordingDriver[] = [];
+  ctx.usb.factory.make = (model) => {
+    const d = new PathRecordingDriver(model);
+    created.push(d);
+    return d as unknown as WorkerHidDriver;
+  };
+  const replug = (): void => {
+    created.at(-1)!.emit('disconnect');
+    n++; // macOS: a new IOKit path on every re-enumeration
+  };
+  return { ...ctx, created, replug };
+}
+
+const KEY_293S = 'usb:355499441494:mirabox-293s';
+
+await test('I1. 293S replug on a new hidPath keeps deviceKey and dock serial', async () => {
+  const { driverManager, server, usb, replug } = setup293s();
+  try {
+    await driverManager.tryRealConnect();
+    const first = driverManager.getDockStatuses()[0]!;
+    const serialOf = () =>
+      server.setDeviceConfigCalls.findLast((c) => c.serialNumber)?.serialNumber;
+    const serial = serialOf();
+    replug();
+    await driverManager.tryRealConnect();
+    const second = driverManager.getDockStatuses()[0]!;
+    assert.equal(first.deviceKey, KEY_293S);
+    assert.equal(second.deviceKey, KEY_293S);
+    assert.ok(serial);
+    assert.equal(serialOf(), serial);
+  } finally {
+    usb.factory.reset();
+  }
+});
+
+await test('I2. reconnect through a parked worker whose model lost sharedSerial: same key', async () => {
+  const { driverManager, webui, usb, created, replug } = setup293s();
+  try {
+    await driverManager.tryRealConnect();
+    replug();
+    // Next open fails once, so the pool parks that worker; then swap its model the
+    // way applyOverrides can, and let the retry reuse it.
+    const origMake = usb.factory.make;
+    usb.factory.make = (model, ov) => {
+      const d = origMake(model, ov) as unknown as PathRecordingDriver;
+      d.failOpens = 1;
+      return d as unknown as WorkerHidDriver;
+    };
+    await driverManager.tryRealConnect();
+    const parked = created.at(-1)!;
+    parked.model = { ...parked.model, wire: { ...parked.model.wire, sharedSerial: false } };
+    await driverManager.tryRealConnect();
+    assert.equal(driverManager.getDockStatuses()[0]?.deviceKey, KEY_293S);
+    assert.deepEqual(
+      [...new Set(webui.getOrCreateIdentityCalls.map((c) => c.deviceKey))],
+      [KEY_293S],
+      'never looked up under the bare key',
+    );
+  } finally {
+    usb.factory.reset();
+  }
+});
+
 // Summary
 
 summaryExit();

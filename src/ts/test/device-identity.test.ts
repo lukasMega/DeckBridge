@@ -8,8 +8,8 @@ import {
   getOrCreateDeviceIdentity,
 } from '../src/infra/device-identity.js';
 import { DEFAULT_DOCK_SERIAL_NUMBER, DEFAULT_CHILD_SERIAL_NUMBER } from '../src/shared/types.js';
-import { loadSettings, saveSettings } from '../src/infra/settings-store.js';
-import type { Settings, DeviceIdentitySettings } from '../src/infra/settings-store.js';
+import { migrateSharedSerialEntries } from '../src/infra/settings-store.js';
+import type { DeviceIdentitySettings } from '../src/infra/settings-store.js';
 import { testAsync as test, summary } from './helpers/harness.js';
 
 // deviceKeyFor
@@ -170,9 +170,10 @@ await test('a second distinct key appends alongside the first, does not disturb 
 
 // settings-store migration: bare shared-serial entry → suffixed key
 
-console.log('\nloadSettings: shared-serial migration');
+console.log('\nmigrateSharedSerialEntries');
 
-const MIGRATION_ROOT = `${tjs.tmpDir}/device-identity-migration-test-${tjs.pid}`;
+const BARE = 'usb:355499441494';
+const SUFFIXED = 'usb:355499441494:mirabox-293s';
 
 function bareEntry(deviceKey: string): DeviceIdentitySettings {
   return {
@@ -184,59 +185,60 @@ function bareEntry(deviceKey: string): DeviceIdentitySettings {
   };
 }
 
-await test('one bare usb:355499441494 entry: rewritten to the mirabox-293s-suffixed key', async () => {
-  const dir = `${MIGRATION_ROOT}/one-bare`;
-  const data: Settings = { selectedDock: 0, devices: [bareEntry('usb:355499441494')] };
-  await saveSettings(data, dir);
-  const result = await loadSettings(dir);
-  assert.equal(result.devices?.length, 1);
-  assert.equal(result.devices?.[0]?.deviceKey, 'usb:355499441494:mirabox-293s');
+await test('one bare usb:355499441494 entry: rewritten to the mirabox-293s-suffixed key', () => {
+  const result = migrateSharedSerialEntries([bareEntry(BARE)]);
+  assert.equal(result.length, 1);
+  assert.equal(result[0]?.deviceKey, SUFFIXED);
   // Identity fields are preserved verbatim — only deviceKey changes.
-  assert.equal(result.devices?.[0]?.mdnsServiceName, 'Network Stream Deck');
-  assert.equal(result.devices?.[0]?.macAddress, '02:1a:2b:3c:4d:5e');
+  assert.equal(result[0]?.mdnsServiceName, 'Network Stream Deck');
+  assert.equal(result[0]?.macAddress, '02:1a:2b:3c:4d:5e');
 });
 
-await test('two bare usb:355499441494 entries: left untouched (already colliding)', async () => {
-  const dir = `${MIGRATION_ROOT}/two-bare`;
-  const data: Settings = {
-    selectedDock: 0,
-    devices: [
-      { ...bareEntry('usb:355499441494'), mdnsServiceName: 'Dock A' },
-      { ...bareEntry('usb:355499441494'), mdnsServiceName: 'Dock B' },
-    ],
-  };
-  await saveSettings(data, dir);
-  const result = await loadSettings(dir);
-  assert.equal(result.devices?.length, 2);
-  assert.ok(result.devices?.every((d) => d.deviceKey === 'usb:355499441494'));
+await test('already-suffixed entry: left untouched, no duplicate created', () => {
+  const devices = [bareEntry(SUFFIXED)];
+  assert.equal(migrateSharedSerialEntries(devices), devices);
 });
 
-await test('already-suffixed entry: left untouched, no duplicate created', async () => {
-  const dir = `${MIGRATION_ROOT}/already-suffixed`;
-  const data: Settings = {
-    selectedDock: 0,
-    devices: [bareEntry('usb:355499441494:mirabox-293s')],
-  };
-  await saveSettings(data, dir);
-  const result = await loadSettings(dir);
-  assert.equal(result.devices?.length, 1);
-  assert.equal(result.devices?.[0]?.deviceKey, 'usb:355499441494:mirabox-293s');
+// The 2026-09-28 hardware state: renamed bare row + later paired suffixed row.
+const renamedBare = {
+  ...bareEntry(BARE),
+  dockSerial: 'A7FZA5190IfiAA',
+  mdnsServiceName: 'Network Mirabox 293S',
+};
+const pairedSuffixed = {
+  ...bareEntry(SUFFIXED),
+  dockSerial: 'A7FZA5190I6oAA',
+  pairedAt: '2026-09-28T10:00:00Z',
+};
+
+await test('bare + paired suffixed: suffixed serial kept, renamed mDNS name carried over', () => {
+  const result = migrateSharedSerialEntries([renamedBare, pairedSuffixed, bareEntry('usb:OTHER')]);
+  assert.deepEqual(
+    result.map((d) => d.deviceKey),
+    [SUFFIXED, 'usb:OTHER'],
+  );
+  assert.equal(result[0]?.dockSerial, 'A7FZA5190I6oAA');
+  assert.equal(result[0]?.pairedAt, '2026-09-28T10:00:00Z');
+  assert.equal(result[0]?.mdnsServiceName, 'Network Mirabox 293S');
 });
 
-await test('bare entry alongside an existing suffixed entry: bare left untouched (already migrated)', async () => {
-  const dir = `${MIGRATION_ROOT}/bare-plus-suffixed`;
-  const data: Settings = {
-    selectedDock: 0,
-    devices: [
-      { ...bareEntry('usb:355499441494'), mdnsServiceName: 'Stale bare entry' },
-      { ...bareEntry('usb:355499441494:mirabox-293s'), mdnsServiceName: 'Current entry' },
-    ],
-  };
-  await saveSettings(data, dir);
-  const result = await loadSettings(dir);
-  assert.equal(result.devices?.length, 2);
-  const keys = result.devices?.map((d) => d.deviceKey).toSorted();
-  assert.deepEqual(keys, ['usb:355499441494', 'usb:355499441494:mirabox-293s']);
+await test('paired bare + unpaired suffixed: the bare row wins under the suffixed key', () => {
+  const pairedBare = { ...renamedBare, pairedAt: '2026-09-01T10:00:00Z' };
+  const unpaired = { ...pairedSuffixed, pairedAt: undefined, mdnsServiceName: 'Mine' };
+  const [only, ...rest] = migrateSharedSerialEntries([unpaired, pairedBare]);
+  assert.equal(rest.length, 0);
+  assert.equal(only?.deviceKey, SUFFIXED);
+  assert.equal(only?.dockSerial, 'A7FZA5190IfiAA');
+  assert.equal(only?.mdnsServiceName, 'Network Mirabox 293S', 'winner name is not the default');
+});
+
+await test('neither paired: the suffixed row wins, bare-only settings fill its gaps', () => {
+  const [only] = migrateSharedSerialEntries([
+    { ...bareEntry(BARE), brightness: 40 },
+    { ...bareEntry(SUFFIXED), dockSerial: 'A7FZA5190I6oAA' },
+  ]);
+  assert.equal(only?.dockSerial, 'A7FZA5190I6oAA');
+  assert.equal(only?.brightness, 40);
 });
 
 await test('unrelated bare usb: entries (v3 devices) are never touched', () => {
@@ -245,10 +247,6 @@ await test('unrelated bare usb: entries (v3 devices) are never touched', () => {
   const untouched = deviceKeyFor('path', '0300D0782F51');
   assert.equal(untouched, 'usb:0300D0782F51');
 });
-
-try {
-  await tjs.remove(MIGRATION_ROOT, { recursive: true });
-} catch {}
 
 // Summary
 

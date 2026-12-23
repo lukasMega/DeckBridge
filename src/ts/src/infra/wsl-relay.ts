@@ -67,7 +67,8 @@ export interface WslRelayDeps {
   hostIps(): string[];
   /** The address DeckBridge listens on, which WSL reaches through the NAT; or why there is none. */
   target(): RelayTarget;
-  targetPort: number;
+  /** Read at each start: it follows the dock that owns the WSL route. */
+  targetPort(): number;
   lastIp(): string | undefined;
   saveLastIp(ip: string): void;
   log(level: LogLevel, message: string): void;
@@ -328,7 +329,7 @@ export class WslRelay {
         '--target',
         targetIp,
         '--target-port',
-        String(this.deps.targetPort),
+        String(this.deps.targetPort()),
         '--no-advertise',
         '--name',
         RELAY_NAME,

@@ -109,6 +109,7 @@ export function StageMultiPairing({
   docks,
   onHelp,
 }: Readonly<{ docks: DockUi[]; onHelp: (id: string) => void }>): preact.JSX.Element {
+  useAutoOpen(true);
   return (
     <>
       {docks.length === 1 && <h1 class="stage-title">Deck connected — not paired yet</h1>}
@@ -116,6 +117,7 @@ export function StageMultiPairing({
       {docks.length > 1 && (
         <p class="step-sub">Each deck pairs as its own Network Dock. Select one to pair it.</p>
       )}
+      <FixPairingButton />
     </>
   );
 }

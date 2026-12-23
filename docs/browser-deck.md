@@ -52,6 +52,7 @@ DeckBridge has no QR library built in. When you ask for a QR code, it downloads
 The Elgato app accepts one dock per IP address, so each deck needs its own address.
 Open **Need another address?** in DeckBridge, follow the steps for your system,
 press **Test**, then use the address shown. DeckBridge never runs commands for you.
+With a relay for Stream Deck app 7.6.1+ or 8.0, see [Two or more decks](./elgato-same-computer.md#multi-deck).
 
 ## Using the deck
 

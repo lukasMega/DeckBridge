@@ -2,7 +2,9 @@
 // (web/server/relay-script.ts), so the pasted line stays short. Pure, so the strings are tested.
 import type { PairingProbe } from '../../ui-types.js';
 
-export const ORBSTACK_MACHINE = 'deckbridge-relay';
+/** One machine per dock: each gets its own IP, and the app dials 5343 on it. Dock 0 keeps the old name. */
+export const orbstackMachine = (dock: number): string =>
+  dock === 0 ? 'deckbridge-relay' : `deckbridge-relay-${dock}`;
 
 export interface OrbstackCommands {
   create: string;
@@ -15,11 +17,13 @@ export interface OrbstackCommands {
 export function orbstackCommands(
   probe: PairingProbe | null,
   install: string | null,
+  dock = 0,
 ): OrbstackCommands | null {
   if (probe?.mac == null || probe.lanIp === '' || install === null) return null;
+  const machine = orbstackMachine(dock);
   return {
-    create: `orb create ubuntu:noble ${ORBSTACK_MACHINE}`,
-    run: `orb -m ${ORBSTACK_MACHINE} sh -c '${install}'`,
-    ip: `orb -m ${ORBSTACK_MACHINE} hostname -I`,
+    create: `orb create ubuntu:noble ${machine}`,
+    run: `orb -m ${machine} sh -c '${install}'`,
+    ip: `orb -m ${machine} hostname -I`,
   };
 }

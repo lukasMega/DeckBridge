@@ -47,6 +47,8 @@ export const ELGATO_CHILD_PORT = ELGATO_TCP_PORT + 1;
 // Multi-device: scanned docks use a fixed port stride off the primary pair, so
 // dock i listens on primary ELGATO_TCP_PORT+2i and child ELGATO_CHILD_PORT+2i.
 export const CORA_PORT_STRIDE = 2;
+/** Primary CORA port of dock `i`; honours DECKBRIDGE_CORA_PORT. */
+export const dockPrimaryPort = (i: number): number => ELGATO_TCP_PORT + CORA_PORT_STRIDE * i;
 // Structural ceiling on dock indices (and therefore CORA port pairs):
 // dock 0 (process-lifetime) + up to 3 scanned docks.
 export const MAX_DOCKS = 4;
